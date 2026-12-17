@@ -143,6 +143,11 @@
   #title input { font: inherit; font-size: 3.4vmin; padding: 1.2vmin 2vmin; border-radius: 1.4vmin; border: .4vmin solid #8a5a2b;
     width: 40vmin; text-align: center; color: #3a2510; }
   #title .note { font-size: 1.9vmin; opacity: .75; }
+  #title .date { font-family: "Klee One", serif; font-size: 3.2vmin; background: #fffaf0; color: #3a2510; padding: .6vmin 2.4vmin; border-radius: 1vmin; box-shadow: 0 .4vmin 0 rgba(0,0,0,.3); }
+  #title .welcome { font-size: 3vmin; font-weight: 700; }
+  #title .small { font: inherit; font-size: 1.9vmin; background: none; border: none; color: #fff; opacity: .7; text-decoration: underline; cursor: pointer; }
+  #devBox { position: absolute; right: 1.5vmin; bottom: 1.5vmin; display: none; gap: 1vmin; }
+  #devBox button { font: inherit; font-size: 1.8vmin; padding: .6vmin 1.2vmin; border-radius: .8vmin; border: .3vmin dashed #333; background: #e8e8e8; cursor: pointer; }
 
   #street { z-index: 5; display: none; background: #000 url("../images/gekou.jpg") center / cover no-repeat; }
   #street .wall { position: absolute; left: 0; right: 0; top: 30%; height: 18%; background: repeating-linear-gradient(90deg, #b8b2a5 0 9%, #a39d90 9% 9.4%); }
@@ -212,9 +217,13 @@
   <div id="title" class="layer">
     <div class="sub">昭和53年　小学校の裏門のそばの駄菓子屋</div>
     <h1>放課後、100円玉握りしめて。</h1>
+    <div class="date" id="tDate"></div>
+    <div class="welcome" id="tWelcome" style="display:none"></div>
     <input id="nameInput" maxlength="8" placeholder="きみの名前（例：ひろし）">
     <button class="btn big" id="startBtn">放課後をはじめる</button>
-    <div class="note">試作版：ある1日の放課後（15分くらい）</div>
+    <div class="note" id="tNote">試作版：毎日ひとつ、放課後がやってくる</div>
+    <button class="small" id="resetBtn" style="display:none">はじめから遊ぶ</button>
+    <div id="devBox"><button id="devNext">（開発用）次の日へ進む</button><button id="devReset">（開発用）セーブを消す</button></div>
     <button id="a2hsLink">スマホの画面いっぱいで遊ぶには</button>
   </div>
 
@@ -296,7 +305,7 @@
       <div class="head"><span id="dDate"></span><span id="dName"></span><span>てんき：はれ</span></div>
       <div class="pic"><img src="../images/tennai.jpg" alt=""></div>
       <div class="text" id="dText"></div>
-      <div class="foot"><button class="btn big" id="againBtn" style="font-family:'Zen Maru Gothic',sans-serif">この日をもう一度あそぶ</button></div>
+      <div class="foot"><button class="btn big" id="againBtn" style="font-family:'Zen Maru Gothic',sans-serif">また明日あそぼう</button></div>
     </div>
   </div>
 </div>
@@ -305,10 +314,17 @@
 /* =========================================================
    状態
    ========================================================= */
-const START = 15 * 60;       // 15:00 下校
+let START = 15 * 60;         // 15:00 下校（土日は14:00。曜日で変わる）
 const CHIME = 17 * 60;       // 17:00 夕焼け小焼け
 const S = {
   name: "", money: 100, time: START, chimed: false,
+  day: 0,                    // 何日目の放課後か
+  bank: 0,                   // ブタの貯金箱（その日の残りを入れる。縁日やお年玉の日に使う予定）
+  lost: [],                  // マサルに取られている消しゴム（勝てば返ってくる）
+  lastBattle: null,          // きのうの勝負の結果
+  raceTold: false,           // 「レースはそのうち」を聞いた
+  history: [],               // これまでの日記（じゆうちょう用）
+  lastDate: null,            // 最後に遊んだ日（現実の日付）
   bought: [],                // 買った駄菓子（ぜんぶ）
   eaten: [],                 // その場で食べた
   pocket: [],                // ポケットにとってある（マサルにあげられる）
@@ -414,6 +430,90 @@ $("sndBtn").onclick = () => {
   if (!BGM.on) { bgmStop(); BGM.cur = null; } else { bgmInit(); const w = BGM.want; BGM.cur = null; bgm(w); }
 };
 
+
+/* =========================================================
+   日めくり・セーブ
+   現実の1日に1回、新しい放課後が来る。日付は現実の今日、曜日は昭和53年のもの。
+   ========================================================= */
+const SAVE_KEY = "dagashiya_save_v1";
+// 次の日に持ち越すもの（それ以外は毎日リセット）
+const KEEP = ["name", "day", "bank", "lost", "lastBattle", "raceTold", "history", "lastDate",
+  "cars", "car", "balls", "weighted", "staples", "pen", "secret", "sawWeight", "sbSpin", "sbBoom",
+  "atari", "gotGold", "pocket", "seenGacha", "seenBallGacha", "sbDemo"];
+const DEV = /[?&]dev\b/.test(location.search);    // 開発用：URLの最後に ?dev をつけると出る
+function devOffset() { try { return +localStorage.getItem("dagashiya_devoffset") || 0; } catch (e) { return 0; } }
+function realToday() { const d = new Date(); d.setDate(d.getDate() + devOffset()); return d; }
+function ymd(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+const WD = "日月火水木金土";
+function showaDay(d) { const s = new Date(1978, d.getMonth(), d.getDate()); return { m: s.getMonth() + 1, d: s.getDate(), w: s.getDay() }; }
+function loadSave() { try { const j = JSON.parse(localStorage.getItem(SAVE_KEY)); return j && j.name ? j : null; } catch (e) { return null; } }
+function writeSave() { try { const o = {}; KEEP.forEach(k => o[k] = S[k]); localStorage.setItem(SAVE_KEY, JSON.stringify(o)); } catch (e) {} }
+const TODAY = realToday(), SH = showaDay(TODAY), SAVED = loadSave();
+const KIND = SH.w === 0 ? "sun" : SH.w === 6 ? "sat" : "week";
+const SH_LABEL = `昭和53年 ${SH.m}月${SH.d}日（${WD[SH.w]}）`;
+function titleInit() {
+  $("tDate").textContent = SH_LABEL;
+  const kindNote = { week: "学校がおわったら、駄菓子屋へ。", sat: "土曜日は半ドン。昼ごはんのあとから遊べる。", sun: "日曜日。学校はお休み。" }[KIND];
+  if (SAVED) {
+    $("nameInput").style.display = "none"; $("resetBtn").style.display = "block";
+    $("tWelcome").style.display = "block"; $("tWelcome").textContent = `おかえり、${SAVED.name}。`;
+    if (SAVED.lastDate === ymd(TODAY)) {
+      $("startBtn").disabled = true; $("startBtn").textContent = "きょうの放課後は、もうおしまい";
+      $("tNote").textContent = `また明日。（ブタの貯金箱：${SAVED.bank || 0}円）`;
+    } else {
+      $("startBtn").textContent = `${(SAVED.day || 0) + 1}日目の放課後へ`;
+      $("tNote").textContent = kindNote + `（ブタの貯金箱：${SAVED.bank || 0}円）`;
+    }
+  } else {
+    $("tNote").textContent = kindNote + "　毎日ひとつ、放課後がやってくる。";
+  }
+  if (DEV) $("devBox").style.display = "flex";
+}
+$("resetBtn").onclick = () => {
+  if (!confirm("これまでの持ち物やひみつが、ぜんぶ消えます。はじめから遊びますか？")) return;
+  try { localStorage.removeItem(SAVE_KEY); } catch (e) {} location.reload();
+};
+$("devNext").onclick = () => { try { localStorage.setItem("dagashiya_devoffset", devOffset() + 1); } catch (e) {} location.reload(); };
+$("devReset").onclick = () => { try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem("dagashiya_devoffset"); } catch (e) {} location.reload(); };
+titleInit();
+
+// その日の始まり（セーブを読みこんで、曜日に合わせる）
+function beginDay() {
+  if (SAVED) Object.assign(S, JSON.parse(JSON.stringify(SAVED)));
+  S.day = (S.day || 0) + 1;
+  START = KIND === "week" ? 15 * 60 : 14 * 60;
+  S.time = START; S.money = 100;
+  S.foundRed = false;
+  if (!S.cars.length) { S.cars.push("red"); S.lost = S.lost.filter(c => c !== "red"); S.foundRed = true; }   // 消しゴムをぜんぶ取られていたら、筆箱の底から1つ出てくる
+  if (!S.cars.includes(S.car)) S.car = S.cars[0];
+}
+function openingLines() {
+  const L = {
+    week: [{ t: "キーンコーンカーンコーン……。" }, { t: "ポケットの中で、100円玉がじっとり温かい。今日の100円だ。" }],
+    sat: [{ t: "土曜日は半ドン。4時間目がおわれば、もう放課後だ。" }, { t: "家で昼ごはんをかきこんで、100円玉を握りしめて飛び出した。" }],
+    sun: [{ t: "日曜日。昼ごはんのあと、テレビもつまらないので外に出た。" }, { t: "ポケットの中で、今日の100円玉を握りしめる。足は自然と、学校の裏門のほうへ向かう。" }],
+  }[KIND].slice();
+  if (S.foundRed) L.push({ t: "筆箱をのぞいたら、消しゴムが1つもない。……と思ったら、底のほうから前に拾った赤いのが出てきた。" });
+  if (S.day === 1) return L.concat([
+    { who: "マサル", t: "おい、{name}！" },
+    { who: "マサル", t: "あとで店の前でスーパーカー消しゴムの勝負な！ 負けたら消しゴム1個な！" },
+    { who: "マサル", t: "へへへ。今日のおれは負けねえぞ。" },
+    { who: "マサル", t: "あとさ、知ってる？ 店のガチャに、金色のスーパーカーが入ってるらしいぜ。機械を揺らすと出やすいんだって。兄貴が言ってた。" },
+    { t: "マサルはポケットを押さえて、にやにやしながら走っていった。……やけに自信満々だ。" },
+  ]);
+  L.push({ who: "マサル", t: "おい、{name}！" });
+  if (S.lost.length) L.push({ who: "マサル", t: `おれの${CARS[S.lost[S.lost.length - 1]].ja}、取り返したかったら、今日も店の前で勝負しな！` });
+  else if (["win", "gekokujo", "mself"].includes(S.lastBattle)) L.push({ who: "マサル", t: "きのうのはまぐれだからな！ 今日こそ勝負だ！" });
+  else if (S.lastBattle === "draw") L.push({ who: "マサル", t: "きのうの続き、今日こそ決着つけようぜ！ 負けたら消しゴム1個な！" });
+  else L.push({ who: "マサル", t: "今日も店の前で消しゴム勝負な！ 負けたら消しゴム1個な！" });
+  if (!S.raceTold) {
+    S.raceTold = true;
+    L.push({ t: "「なあ、レースは？」" }, { who: "マサル", t: "……レースはな、兄貴がタイヤの準備中なんだよ。そのうちな！" });
+  }
+  L.push({ t: "マサルは手をふって、走っていった。" });
+  return L;
+}
+
 /* =========================================================
    HUD
    ========================================================= */
@@ -482,19 +582,12 @@ $("startBtn").onclick = () => {
     try { const el = document.documentElement, rf = el.requestFullscreen || el.webkitRequestFullscreen;
       if (rf) Promise.resolve(rf.call(el)).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock("landscape").catch(() => {})).catch(() => {}); } catch (e) {}
   }
-  S.name = ($("nameInput").value || "").trim() || "ひろし";
+  beginDay();
+  if (!SAVED) S.name = ($("nameInput").value || "").trim() || "ひろし";
   $("title").style.display = "none";
   $("street").style.display = "block";
   $("hud").style.display = "flex"; hud();
-  say([
-    { t: "キーンコーンカーンコーン……。" },
-    { t: "ポケットの中で、100円玉がじっとり温かい。今日の100円だ。" },
-    { who: "マサル", t: "おい、{name}！" },
-    { who: "マサル", t: "あとで店の前でスーパーカー消しゴムの勝負な！ 負けたら消しゴム1個な！" },
-    { who: "マサル", t: "へへへ。今日のおれは負けねえぞ。" },
-    { who: "マサル", t: "あとさ、知ってる？ 店のガチャに、金色のスーパーカーが入ってるらしいぜ。機械を揺らすと出やすいんだって。兄貴が言ってた。" },
-    { t: "マサルはポケットを押さえて、にやにやしながら走っていった。……やけに自信満々だ。" },
-  ], enterShop);
+  say(openingLines(), enterShop);
 };
 
 /* =========================================================
@@ -529,8 +622,8 @@ function enterShop() {
   S.time = START + 10; hud();
   buildHots();
   say([
-    { who: "おばちゃん", face: "normal", t: "はい、おかえり。……あら{name}、ランドセルしょったまま来たの。" },
-    { t: "（光っているところを押すと、買ったり遊んだりできる。お金と時間はどんどん減っていく。）" },
+    { who: "おばちゃん", face: "normal", t: KIND === "week" ? "はい、おかえり。……あら{name}、ランドセルしょったまま来たの。" : KIND === "sat" ? "はい、いらっしゃい。土曜はみんな早いねえ。" : "はい、いらっしゃい。日曜も来たのかい、{name}。" },
+    ...(S.day === 1 ? [{ t: "（光っているところを押すと、買ったり遊んだりできる。お金と時間はどんどん減っていく。）" }] : []),
   ], shopIdle);
 }
 
@@ -1076,11 +1169,12 @@ function synthChime() {
 }
 function showDiary() {
   ["bg", "battle", "hud", "msg", "panel"].forEach(id => $(id).style.display = "none");
-  const now = new Date();
-  $("dDate").textContent = `昭和53年 ${now.getMonth() + 1}月${now.getDate()}日`;
+  $("dDate").textContent = SH_LABEL;
   $("dName").textContent = `なまえ　${S.name}`;
   const L = [];
-  L.push("きょう、マサルが「今日のおれは負けねえ」と言って、消しゴム勝負をいどんできた。");
+  if (S.day === 1) L.push("きょう、マサルが「今日のおれは負けねえ」と言って、消しゴム勝負をいどんできた。");
+  else if (S.battle) L.push((KIND === "sun" ? "日曜日だけど、" : KIND === "sat" ? "土曜の午後、" : "") + "きょうもマサルと消しゴム勝負をした。");
+  if (S.foundRed) L.push("消しゴムをぜんぶ取られたと思ったら、筆箱の底から赤いのが1つ出てきた。");
   if (S.eaten.length) L.push(`駄菓子屋で${S.eaten.join("と")}を食べた。`);
   if (S.bribe) L.push(`マサルが妙に強いので、${S.bribe}をあげてひみつを聞き出した。兄貴のまねで、ボールペンを改造していたのだ。ずるい。`);
   else if (S.askedFree) L.push("マサルのペンはなにかおかしい。聞いても「ひみつー」としか言わない。");
@@ -1106,9 +1200,19 @@ function showDiary() {
     selfout: "改造ボールペンが強すぎて、自分の消しゴムが台から落ちた。マサルは「それ兄貴も言ってた」と言った。先に言え。",
     draw: "勝負のとちゅうでチャイムが鳴った。決着はあしたにもちこし。",
   };
-  L.push(S.battle ? B[S.battle] : "マサルとの勝負はしなかった。");
-  if (S.battle) L.push("あしたはマサルとレースの約束をした。タイヤに何を塗るんだろう。");
+  let bl = S.battle ? B[S.battle] : "マサルとの勝負はしなかった。";
+  if (S.prize) bl = bl.replace("青いスーパーカーをもらった。", S.prize);
+  L.push(bl);
+  if (S.battle && S.day === 1) L.push("あしたはマサルとレースの約束をした。タイヤに何を塗るんだろう。");
   L.push(`お金はのこり${S.money}円。` + (S.battle === "selfout" ? "あしたは力かげんを練習しよう。" : S.battle === "gekokujo" ? "あしたクラスのみんなに言いふらそう。" : S.battle === "lose" && S.pen !== "kaizo" ? (S.secret ? "あしたはボールペンを改造してから勝負だ。" : "マサルのペンのひみつ、あしたこそ聞き出してやる。") : S.battle === "lose" ? "あしたこそ取り返してやる。" : "あしたは何に使おうかな。"));
+  // のこったお金はブタの貯金箱へ
+  S.bank = (S.bank || 0) + S.money;
+  if (S.money) L.push(`のこったお金は、ブタの貯金箱へ。チャリン。（貯金箱はぜんぶで${S.bank}円）`);
+  // セーブ：この日はおしまい
+  S.lastDate = ymd(TODAY); S.lastBattle = S.battle;
+  S.history.push({ date: ymd(TODAY), label: SH_LABEL, day: S.day, text: L.slice() });
+  if (S.history.length > 120) S.history = S.history.slice(-120);
+  writeSave();
   $("dText").innerHTML = L.join("<br>");
   $("diary").style.display = "flex";
 }
@@ -1363,6 +1467,22 @@ function practiceRound() {
 function endBattle(r) {
   if (r === "gekokujo" && !S.secret) S.leaked = true;
   turn = "over"; S.battle = r; $("bbtns").style.display = "none";
+  // 消しゴムのやりとり（負け・自爆＝自分のを取られる／勝ち＝取られていたのが戻る、なければ青いの）
+  let extra = [];
+  if (r === "lose" || r === "selfout") {
+    S.cars = S.cars.filter(c => c !== S.car); if (!S.lost.includes(S.car)) S.lost.push(S.car); S.lostToday = S.car;
+    if (r === "selfout") extra.push({ who: "マサル", t: "で、台から落ちたから、それおれのな。" });
+  } else if (["win", "gekokujo", "mself"].includes(r)) {
+    if (S.lost.length) {
+      const col = S.lost.pop(); if (!S.cars.includes(col)) S.cars.push(col); S.prize = `取られていた${CARS[col].ja}を取り返した。`;
+      extra.push({ t: `……と思ったら、マサルが出したのは青いのじゃなくて、前に取られた${CARS[col].ja}だった。` }, { t: "取り返したぞ！" });
+    } else if (!S.cars.includes("blue")) {
+      S.cars.push("blue"); S.prize = "青いスーパーカーをもらった。";
+    } else {
+      S.pocket.push("きなこ棒"); S.prize = "青いのはもう持っているので、かわりにきなこ棒をもらった。";
+      extra.push({ who: "マサル", t: "青いのはもうやっただろ。……これで勘弁しろよ。" }, { t: "きなこ棒をもらった。ポケットにしまっておこう。" });
+    }
+  }
   const T = {
     win: [{ who: "マサル", t: "あーっ！ おれの青いの！" }, { who: "マサル", t: "……ちぇっ。約束だからな。持ってけよ。" }],
     lose: [{ who: "マサル", t: `よっしゃー！ ${CARS[S.car].ja}、もーらい！` }, { t: `${CARS[S.car].ja}は、マサルのポケットに消えた。` },
@@ -1395,7 +1515,7 @@ function endBattle(r) {
     { who: "マサル", t: "そうだ、あしたはレースな！ 台の端から端まで、先に着いたほうが勝ち！" },
     { who: "マサル", t: "レースはな、タイヤに何か塗るといいって兄貴が……あ、なんでもねえ！ じゃあな！" },
   ];
-  say([...T[r], ...RACE], () => { S.time = Math.max(S.time, CHIME); hud(); checkChime(); });
+  say([...T[r], ...extra, ...(S.day === 1 ? RACE : [])], () => { S.time = Math.max(S.time, CHIME); hud(); checkChime(); });
 }
 
 const CAR_IMG = {};
