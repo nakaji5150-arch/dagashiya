@@ -8,6 +8,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="放課後100円">
 <meta name="theme-color" content="#111111">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="../images/icon-180.png">
 <title>放課後、100円玉握りしめて。（試作版）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
@@ -169,6 +171,18 @@
   #diary .text { touch-action: pan-y; flex: 1; font-size: 2.4vmin; line-height: 2.0; overflow: auto;
     background: repeating-linear-gradient(transparent 0, transparent calc(2.1em - 1px), #9cc 2.1em); }
   #diary .foot { display: flex; justify-content: center; }
+  /* ---- ホーム画面に追加の案内 ---- */
+  #a2hs { position: absolute; inset: 0; z-index: 65; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.55); }
+  #a2hs .card { width: 70%; background: #f6ecd6; color: #3a2510; border: .5vmin solid #8a5a2b; border-radius: 2.4vmin; padding: 3vmin 4vmin;
+    box-shadow: 0 1vmin 4vmin rgba(0,0,0,.6); display: flex; gap: 3vmin; align-items: center; }
+  #a2hs img { width: 16vmin; height: 16vmin; border-radius: 3.4vmin; box-shadow: 0 .6vmin 1.4vmin rgba(0,0,0,.4); flex: none; }
+  #a2hs h2 { font-size: 3.8vmin; margin-bottom: 1.2vmin; }
+  #a2hs p { font-size: 2.8vmin; line-height: 1.55; margin-bottom: 1.2vmin; }
+  #a2hs ol { font-size: 2.9vmin; line-height: 1.6; padding-left: 4vmin; margin-bottom: 1.8vmin; }
+  #a2hs .row { display: flex; gap: 2vmin; }
+  #a2hs .btn { font-size: 3vmin; }
+  #a2hsLink { font-size: 2.2vmin; color: #fff; opacity: .85; text-decoration: underline; cursor: pointer; display: none; background: none; border: none; font-family: inherit; }
+
   /* ---- スマホ：縦持ちのときは「横にしてね」 ---- */
   #rotate { position: fixed; inset: 0; z-index: 999; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 3vh;
     background: #1b130c; color: #ffe9a8; font-size: 5vw; font-weight: 700; text-align: center; padding: 8vw; }
@@ -201,6 +215,20 @@
     <input id="nameInput" maxlength="8" placeholder="きみの名前（例：ひろし）">
     <button class="btn big" id="startBtn">放課後をはじめる</button>
     <div class="note">試作版：ある1日の放課後（15分くらい）</div>
+    <button id="a2hsLink">スマホの画面いっぱいで遊ぶには</button>
+  </div>
+
+  <!-- スマホのブラウザで開いたときの「ホーム画面に追加」の案内 -->
+  <div id="a2hs" class="layer">
+    <div class="card">
+      <img src="../images/icon-180.png" alt="">
+      <div>
+        <h2>ホーム画面に追加すると、画面いっぱいで遊べます</h2>
+        <p>ブラウザのままだと、上のバーの分だけゲームが小さくなります。</p>
+        <ol id="a2hsSteps"></ol>
+        <div class="row"><button class="btn big" id="a2hsOk">わかった</button><button class="btn cancel" id="a2hsNever">このまま遊ぶ（もう出さない）</button></div>
+      </div>
+    </div>
   </div>
 
   <!-- 下校（仮背景） -->
@@ -320,6 +348,24 @@ fitScreen();
 addEventListener("resize", fitScreen); addEventListener("orientationchange", () => setTimeout(fitScreen, 300));
 if (window.visualViewport) visualViewport.addEventListener("resize", fitScreen);
 document.addEventListener("contextmenu", e => e.preventDefault());
+// ---- ホーム画面に追加の案内（スマホのブラウザで開いたときだけ） ----
+(function () {
+  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const android = /Android/.test(ua), mobile = ios || android;
+  const installed = navigator.standalone || matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches;
+  if (!mobile || installed) return;
+  document.getElementById("a2hsSteps").innerHTML = ios
+    ? "<li>下（または上）にある共有ボタン <b>［□に↑］</b> を押す</li><li><b>「ホーム画面に追加」</b> を押す</li><li>できたアイコン <b>「放課後100円」</b> から開く</li>"
+    : "<li>右上の <b>［︙］</b> を押す</li><li><b>「ホーム画面に追加」</b>（または「アプリをインストール」）を押す</li><li>できたアイコン <b>「放課後100円」</b> から開く</li>";
+  const show = () => { document.getElementById("a2hs").style.display = "flex"; };
+  const hide = () => { document.getElementById("a2hs").style.display = "none"; };
+  document.getElementById("a2hsLink").style.display = "block";
+  document.getElementById("a2hsLink").onclick = show;
+  document.getElementById("a2hsOk").onclick = hide;
+  document.getElementById("a2hsNever").onclick = () => { hide(); try { localStorage.setItem("a2hsNever", "1"); } catch (e) {} };
+  let never = false; try { never = localStorage.getItem("a2hsNever") === "1"; } catch (e) {}
+  if (!never) show();
+})();
 
 /* =========================================================
    音楽（BGM）
