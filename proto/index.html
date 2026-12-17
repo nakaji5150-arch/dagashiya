@@ -1,0 +1,1403 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="放課後100円">
+<meta name="theme-color" content="#111111">
+<title>放課後、100円玉握りしめて。（試作版）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; background: #111; overflow: hidden;
+    touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+    font-family: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Meiryo", sans-serif; color: #fff; }
+  #stage { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: min(100vw, calc(100vh * 16 / 9)); height: min(100vh, calc(100vw * 9 / 16));
+    overflow: hidden; background: #000; user-select: none; }
+  .layer { position: absolute; inset: 0; }
+  #bg { width: 100%; height: 100%; object-fit: cover; display: none; transition: opacity .15s; }
+
+  /* ---- HUD ---- */
+  #hud { position: absolute; left: 0; right: 0; top: 0; height: 9%; display: none;
+    align-items: center; justify-content: space-between; padding: 0 2%;
+    background: linear-gradient(rgba(0,0,0,.65), rgba(0,0,0,0)); z-index: 35; font-size: 2.6vmin; }
+  #money { display: flex; align-items: center; gap: 1.2vmin; font-weight: 700; }
+  #money .coin { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%;
+    width: 4.2vmin; height: 4.2vmin; font-size: 1.5vmin; color: #333; font-weight: 700;
+    background: radial-gradient(circle at 35% 35%, #f4f4f4, #a9a9a9); box-shadow: 0 1px 2px #000; }
+  #money .coin.c10 { background: radial-gradient(circle at 35% 35%, #e9b98a, #9a5b2c); width: 3.6vmin; height: 3.6vmin; }
+  #money .coin.c50 { width: 3.9vmin; height: 3.9vmin; }
+  #clock { display: flex; align-items: center; gap: 1.2vmin; font-weight: 700; }
+  #sndBtn { font: inherit; font-size: 1.9vmin; font-weight: 700; margin-left: 1vmin; padding: .5vmin 1.2vmin; border-radius: 1.4vmin; cursor: pointer;
+    border: 2px solid rgba(255,255,255,.6); background: rgba(0,0,0,.35); color: #fff; white-space: nowrap; }
+  #sndBtn.off { opacity: .6; text-decoration: line-through; }
+  #sky { width: 18vmin; height: 2.2vmin; border-radius: 1.1vmin; border: 2px solid rgba(255,255,255,.6); overflow: hidden; position: relative; }
+  #skyfill { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background: linear-gradient(90deg, #8ec5ff, #ffb36b 70%, #ff6a3d); }
+
+  /* ---- hotspots ---- */
+  #hotspots { z-index: 10; }
+  .hot { position: absolute; border-radius: 1.5vmin; cursor: pointer;
+    border: .5vmin solid rgba(255, 236, 140, .9); animation: glow 1.6s ease-in-out infinite; }
+  .hot:hover { background: rgba(255, 236, 140, .18); }
+  .hot .tag { position: absolute; left: 50%; bottom: -1.2vmin; transform: translate(-50%, 100%); white-space: nowrap;
+    background: rgba(40, 25, 10, .88); border: 2px solid #ffe88c; padding: .5vmin 1.4vmin; border-radius: 2vmin;
+    font-size: 2.2vmin; font-weight: 700; color: #fff4c2; pointer-events: none; }
+  .hot.top .tag { bottom: auto; top: 100%; transform: translate(-50%, 1vmin); }
+  .hot.disabled { animation: none; border-color: rgba(255,255,255,.25); cursor: default; }
+  .hot.disabled .tag { opacity: .5; }
+  @keyframes glow { 0%,100% { box-shadow: 0 0 1vmin rgba(255,230,120,.5), inset 0 0 1vmin rgba(255,230,120,.3); }
+                    50% { box-shadow: 0 0 3.5vmin rgba(255,230,120,.95), inset 0 0 2vmin rgba(255,230,120,.5); } }
+
+  #leave { position: absolute; right: 2%; bottom: 3%; z-index: 15; display: none; }
+  #toGacha { position: absolute; left: 2%; bottom: 3%; z-index: 15; display: none; }
+
+  /* ---- ガチャガチャ ---- */
+  #gacha { z-index: 20; display: none; background: #000 url("../images/gacha.jpg") center / cover no-repeat; }
+  #gHot { position: absolute; }
+  .hot.gside { animation: none; border-color: rgba(255,255,255,.35); }
+  .hot.gside .tag { opacity: .8; }
+  #gBack { position: absolute; right: 2%; bottom: 3%; }
+  #gShake { position: absolute; left: 2%; bottom: 3%; }
+  #gUI { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 62vmin; height: 80vmin; display: none;
+    background: linear-gradient(#e2b23a, #b8861b); border-radius: 3vmin; border: .8vmin solid #7a5410;
+    box-shadow: 0 2vmin 5vmin rgba(0,0,0,.6), inset 0 0 0 .6vmin rgba(255,255,255,.12); z-index: 25; }
+  #gUI .card { position: absolute; left: 7%; right: 7%; top: 5%; height: 19%; background: #f4ecd2; border-radius: 1.2vmin;
+    display: flex; align-items: center; justify-content: space-around; padding: 0 3%; box-shadow: inset 0 0 1vmin rgba(0,0,0,.25); }
+  #gUI .card img { height: 52%; filter: saturate(.85); }
+  #gUI .card .q { font-weight: 700; font-size: 3.6vmin; color: #b8860b; text-shadow: 0 0 .6vmin #fff; }
+  #gUI .ttl { position: absolute; left: 0; right: 0; top: 25.5%; text-align: center; color: #4a2e05; font-weight: 700; font-size: 2.6vmin; }
+  #slot { position: absolute; left: 4%; top: 36%; width: 23%; height: 18%; border-radius: 1.4vmin; background: #b7b7b7;
+    border: .5vmin solid #777; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6vmin; }
+  #slot .mouth { width: 18%; height: 46%; background: #222; border-radius: .4vmin; }
+  #slot .lbl { font-size: 1.7vmin; line-height: 1.3; color: #333; font-weight: 700; text-align: center; }
+  #slot.done { cursor: default; opacity: .7; }
+  #knobWrap { position: absolute; left: 56%; top: 52%; width: 30vmin; height: 30vmin; transform: translate(-50%, -50%); }
+  #knob { width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  #knob.off { cursor: not-allowed; opacity: .55; }
+  #knobHint { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); white-space: nowrap; font-size: 2.2vmin; font-weight: 700; color: #3a2200; }
+  #tray { position: absolute; left: 30%; right: 30%; bottom: 4%; height: 14%; background: #2a1a05; border-radius: 1.6vmin 1.6vmin 3vmin 3vmin;
+    box-shadow: inset 0 1vmin 1.5vmin rgba(0,0,0,.7); overflow: visible; }
+  #capsule { position: absolute; left: 50%; bottom: 12%; width: 11vmin; height: 11vmin; margin-left: -5.5vmin; display: none; cursor: pointer; }
+  #capsule .top, #capsule .bot { position: absolute; left: 0; width: 100%; height: 50%; }
+  #capsule .top { top: 0; border-radius: 5.5vmin 5.5vmin 0 0; background: rgba(230,240,255,.55); border: .35vmin solid rgba(255,255,255,.8); border-bottom: none; transition: transform .5s; }
+  #capsule .bot { bottom: 0; border-radius: 0 0 5.5vmin 5.5vmin; border: .35vmin solid rgba(0,0,0,.25); border-top: none; }
+  #capsule.drop { display: block; animation: drop .45s cubic-bezier(.5,0,.8,.5); }
+  #capsule.open .top { transform: translate(40%, -90%) rotate(35deg); }
+  @keyframes drop { from { transform: translateY(-16vmin); } to { transform: translateY(0); } }
+  @keyframes wiggle { 0%,100% { transform: translate(-50%,-50%) rotate(0); } 25% { transform: translate(-52%,-50%) rotate(-3deg); } 75% { transform: translate(-48%,-50%) rotate(3deg); } }
+  #gUI.shake { animation: wiggle .12s 5; }
+  #gUI.ball { background: linear-gradient(#cf3b2e, #9c2a20); border-color: #6a1a13; }
+  #gUI.ball .ttl, #gUI.ball #knobHint { color: #fff1c9; }
+  #toSB { position: absolute; left: 50%; bottom: 3%; transform: translateX(-50%); display: none; }
+  #sb { z-index: 22; display: none; background: #000 url("../images/engai_yoko.jpg") center / cover no-repeat; }
+  #sb canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+  #sbHint { position: absolute; left: 50%; top: 10.5%; transform: translateX(-50%); font-size: 2.4vmin; font-weight: 700;
+    background: rgba(0,0,0,.6); padding: .8vmin 2vmin; border-radius: 2vmin; white-space: nowrap; }
+  #sbSpin { position: absolute; left: 3%; bottom: 4%; display: none; align-items: center; gap: 1.2vmin; flex-wrap: wrap; width: 42vmin;
+    background: rgba(20,14,8,.85); border: .4vmin solid #d9b77a; border-radius: 1.6vmin; padding: 1.2vmin 1.8vmin; font-size: 2vmin; font-weight: 700; }
+  #sbSpin input { flex: 1; accent-color: #ffd75e; }
+  #spinLbl { width: 100%; text-align: center; color: #ffe9a8; font-size: 2.2vmin; }
+  #sbBack { position: absolute; right: 2%; bottom: 3%; }
+  #prize { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: none; z-index: 26; text-align: center; }
+  #prize img { width: 30vmin; filter: drop-shadow(0 1vmin 1.5vmin rgba(0,0,0,.6)); }
+  #prize .paper { display: inline-block; background: #fffbe8; color: #c0281d; font-family: "Klee One", serif; font-size: 7vmin; font-weight: 600;
+    padding: 2vmin 5vmin; white-space: nowrap; border: .5vmin dashed #c0281d; transform: rotate(-4deg); box-shadow: 0 1vmin 2vmin rgba(0,0,0,.5); }
+  #gClose { position: absolute; right: -2vmin; top: -2vmin; width: 6vmin; height: 6vmin; border-radius: 50%; font-size: 3vmin; padding: 0; justify-content: center; align-items: center; }
+
+  /* ---- message box ---- */
+  #msg { position: absolute; left: 3%; right: 3%; bottom: 3%; min-height: 22%; display: none; z-index: 40;
+    background: rgba(20, 14, 8, .88); border: .4vmin solid #d9b77a; border-radius: 2vmin;
+    padding: 2.2vmin 3vmin 3vmin; font-size: 3vmin; line-height: 1.6; cursor: pointer; }
+  #msg .who { position: absolute; top: -2.2vmin; left: 3vmin; background: #d9b77a; color: #3a2510;
+    padding: .2vmin 1.8vmin; border-radius: 1.2vmin; font-weight: 700; font-size: 2.4vmin; }
+  #msg .next { position: absolute; right: 2.2vmin; bottom: 1.2vmin; font-size: 2vmin; color: #d9b77a; animation: blink 1s infinite; }
+  @keyframes blink { 50% { opacity: .2; } }
+
+  /* ---- choice panel ---- */
+  #panel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 60%; display: none; z-index: 45;
+    background: #f6ecd6; color: #3a2510; border-radius: 2vmin; border: .5vmin solid #8a5a2b; padding: 3vmin; box-shadow: 0 1vmin 4vmin rgba(0,0,0,.6); }
+  #panel h2 { font-size: 3.2vmin; margin-bottom: 1vmin; }
+  #panel p { font-size: 2.4vmin; margin-bottom: 2vmin; color: #6b4a28; }
+  #panel .opts { display: flex; flex-direction: column; gap: 1.2vmin; }
+  .btn { font: inherit; font-size: 2.6vmin; font-weight: 700; padding: 1.4vmin 2.4vmin; border-radius: 1.6vmin; cursor: pointer;
+    border: .4vmin solid #8a5a2b; background: #fff8e6; color: #3a2510; text-align: left; display: flex; justify-content: space-between; gap: 2vmin; }
+  .btn:hover { background: #ffe9b0; }
+  .btn:disabled { opacity: .45; cursor: default; background: #eee; }
+  .btn .cost { color: #a0441c; white-space: nowrap; }
+  .btn.cancel { background: transparent; border-style: dashed; justify-content: center; }
+  .btn.big { font-size: 3vmin; justify-content: center; background: #ffd75e; }
+
+  /* ---- scenes ---- */
+  #title { z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vmin;
+    background: linear-gradient(#ff9f5a, #e0603a 55%, #5b2a3a); }
+  #title h1 { font-family: "Klee One", serif; font-size: 7vmin; text-shadow: 0 .4vmin 0 rgba(0,0,0,.35); letter-spacing: .3vmin; }
+  #title .sub { font-size: 2.6vmin; opacity: .9; }
+  #title input { font: inherit; font-size: 3.4vmin; padding: 1.2vmin 2vmin; border-radius: 1.4vmin; border: .4vmin solid #8a5a2b;
+    width: 40vmin; text-align: center; color: #3a2510; }
+  #title .note { font-size: 1.9vmin; opacity: .75; }
+
+  #street { z-index: 5; display: none; background: #000 url("../images/gekou.jpg") center / cover no-repeat; }
+  #street .wall { position: absolute; left: 0; right: 0; top: 30%; height: 18%; background: repeating-linear-gradient(90deg, #b8b2a5 0 9%, #a39d90 9% 9.4%); }
+  #street .gate { position: absolute; left: 12%; top: 18%; width: 14%; height: 30%; border: 1.2vmin solid #555; border-bottom: none; }
+  #street .gate::after { content: "裏門"; position: absolute; top: -5vmin; left: 50%; transform: translateX(-50%); color: #333; font-size: 2.4vmin; font-weight: 700; }
+  #street .placeholder { position: absolute; right: 3%; top: 11%; font-size: 1.8vmin; color: #333; background: rgba(255,255,255,.7); padding: .6vmin 1.2vmin; border-radius: 1vmin; }
+
+  #battle { z-index: 30; display: none; background: #2b2118; }
+  #battle canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+  #bbtns { position: absolute; right: 2%; bottom: 3%; display: none; flex-direction: column; gap: 1.2vmin; }
+  #bbtns .btn { justify-content: center; }
+  #bhint { position: absolute; left: 50%; top: 10.5%; transform: translateX(-50%); font-size: 2.4vmin; font-weight: 700;
+    background: rgba(0,0,0,.6); padding: .8vmin 2vmin; border-radius: 2vmin; white-space: nowrap; }
+
+  #chime { z-index: 70; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 2vmin;
+    background: linear-gradient(#ffb070, #e2553a 60%, #3d1e33); opacity: 0; transition: opacity 1.5s; }
+  #chime .big { font-family: "Klee One", serif; font-size: 5vmin; }
+  #chime .small { font-size: 2.6vmin; opacity: .9; }
+
+  #diary { z-index: 80; display: none; align-items: center; justify-content: center; background: #5a4632; }
+  #diary .page { width: 74%; height: 90%; background: #fffdf3; color: #2b2b2b; border-radius: 1vmin; padding: 2.5vmin 3.5vmin;
+    font-family: "Klee One", serif; display: flex; flex-direction: column; gap: 1.5vmin; box-shadow: 0 1vmin 3vmin rgba(0,0,0,.5); }
+  #diary .head { display: flex; justify-content: space-between; font-size: 2.6vmin; border-bottom: 2px solid #c44; padding-bottom: .8vmin; }
+  #diary .pic { height: 32%; border: .5vmin solid #333; overflow: hidden; }
+  #diary .pic img { width: 100%; height: 100%; object-fit: cover; filter: sepia(.35) saturate(1.3) contrast(1.05) blur(.4px); }
+  #diary .text { touch-action: pan-y; flex: 1; font-size: 2.4vmin; line-height: 2.0; overflow: auto;
+    background: repeating-linear-gradient(transparent 0, transparent calc(2.1em - 1px), #9cc 2.1em); }
+  #diary .foot { display: flex; justify-content: center; }
+  /* ---- スマホ：縦持ちのときは「横にしてね」 ---- */
+  #rotate { position: fixed; inset: 0; z-index: 999; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 3vh;
+    background: #1b130c; color: #ffe9a8; font-size: 5vw; font-weight: 700; text-align: center; padding: 8vw; }
+  #rotate .phone { width: 16vw; height: 28vw; border: 1.2vw solid #ffe9a8; border-radius: 3vw; animation: turn 2s ease-in-out infinite; }
+  @keyframes turn { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+  @media (orientation: portrait) and (max-width: 900px) { #rotate { display: flex; } }
+  /* 小さい画面では文字を少し大きく */
+  @media (max-height: 500px) {
+    #msg { font-size: 3.6vmin; } #msg .who { font-size: 2.8vmin; }
+    .btn { font-size: 3vmin; } .btn.big { font-size: 3.4vmin; }
+    #panel h2 { font-size: 3.8vmin; } #panel p { font-size: 2.9vmin; }
+    .hot .tag { font-size: 2.6vmin; }
+  }
+</style>
+</head>
+<body>
+<div id="rotate"><div class="phone"></div>スマホを横にしてね<div style="font-size:3.6vw;opacity:.8">横向きで遊ぶゲームです</div></div>
+<div id="stage">
+  <!-- タイトル -->
+  <div id="title" class="layer">
+    <div class="sub">昭和53年　小学校の裏門のそばの駄菓子屋</div>
+    <h1>放課後、100円玉握りしめて。</h1>
+    <input id="nameInput" maxlength="8" placeholder="きみの名前（例：ひろし）">
+    <button class="btn big" id="startBtn">放課後をはじめる</button>
+    <div class="note">試作版：ある1日の放課後（15分くらい）</div>
+  </div>
+
+  <!-- 下校（仮背景） -->
+  <div id="street" class="layer">
+  </div>
+
+  <img id="bg" class="layer" src="../images/obachan_normal.jpg" alt="">
+  <div id="hotspots" class="layer" style="display:none"></div>
+  <button class="btn big" id="leave">店を出る（マサルと勝負）</button>
+  <button class="btn big" id="toGacha">店先のガチャガチャ</button>
+
+  <div id="gacha" class="layer">
+    <div id="gHot" class="hot"><div class="tag">スーパーカー消しゴム 20円</div></div>
+    <div id="gHotL" class="hot"><div class="tag">スーパーボール 20円</div></div>
+    <div id="gHotR" class="hot gside"><div class="tag">怪獣消しゴム 20円</div></div>
+    <button class="btn" id="gShake">機械を揺らしてみる</button>
+    <button class="btn big" id="gBack">店にもどる</button>
+    <button class="btn big" id="toSB">縁台の下でスーパーボール</button>
+    <div id="gUI">
+      <button class="btn" id="gClose">×</button>
+      <div class="card" id="gCard"></div>
+      <div class="ttl" id="gTtl">スーパーカー消しゴム　1回20円</div>
+      <div id="slot"><div class="mouth"></div><div class="lbl">10円玉を入れる</div></div>
+      <div id="knobWrap">
+        <svg id="knob" viewBox="-100 -100 200 200" class="off">
+          <defs><radialGradient id="metal" cx="35%" cy="30%"><stop offset="0" stop-color="#fafafa"/><stop offset=".6" stop-color="#b9b9b9"/><stop offset="1" stop-color="#7a7a7a"/></radialGradient></defs>
+          <circle r="92" fill="#5a3a08" opacity=".45"/>
+          <g id="knobRot">
+            <circle r="80" fill="url(#metal)" stroke="#666" stroke-width="3"/>
+            <rect x="-72" y="-15" width="144" height="30" rx="12" fill="#e3e3e3" stroke="#777" stroke-width="3"/>
+            <circle cx="56" cy="0" r="13" fill="#d33" stroke="#822" stroke-width="3"/>
+          </g>
+        </svg>
+        <div id="knobHint"></div>
+      </div>
+      <div id="tray"><div id="capsule"><div class="top"></div><div class="bot"></div></div></div>
+      <div id="prize"></div>
+    </div>
+  </div>
+
+  <div id="battle" class="layer"><canvas id="cv" width="1280" height="720"></canvas><div id="bhint"></div>
+    <div id="bbtns"><button class="btn" id="lookBtn">マサルの消しゴムを見る</button><button class="btn" id="askBtn">マサルに聞く</button><button class="btn" id="retreatBtn">いったん店に戻る</button></div></div>
+
+  <div id="hud">
+    <div id="money"></div>
+    <div id="clock"><span id="time">15:00</span><div id="sky"><div id="skyfill"></div></div><span style="font-size:2vmin;opacity:.8">チャイムまで</span>
+      <button id="sndBtn" title="音楽のオン・オフ">♪ 音あり</button></div>
+  </div>
+
+  <div id="msg"><div class="who"></div><div class="body"></div><div class="next">▼ クリック</div></div>
+  <div id="panel"><h2></h2><p></p><div class="opts"></div></div>
+
+  <!-- スーパーボール：縁台を横から見たところ -->
+  <div id="sb" class="layer">
+    <canvas id="sbcv" width="1280" height="720"></canvas>
+    <div id="sbHint"></div>
+    <div id="sbSpin"><span>逆回転</span><input type="range" id="spinIn" min="-100" max="100" value="0"><span>前回転</span><div id="spinLbl">回転なし</div></div>
+    <button class="btn big" id="sbBack">店先にもどる</button>
+  </div>
+
+  <div id="chime" class="layer"><div class="big">♪ 夕焼け小焼けのチャイムが鳴った</div><div class="small">そろそろ帰る時間だ。</div></div>
+
+  <div id="diary" class="layer">
+    <div class="page">
+      <div class="head"><span id="dDate"></span><span id="dName"></span><span>てんき：はれ</span></div>
+      <div class="pic"><img src="../images/tennai.jpg" alt=""></div>
+      <div class="text" id="dText"></div>
+      <div class="foot"><button class="btn big" id="againBtn" style="font-family:'Zen Maru Gothic',sans-serif">この日をもう一度あそぶ</button></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   状態
+   ========================================================= */
+const START = 15 * 60;       // 15:00 下校
+const CHIME = 17 * 60;       // 17:00 夕焼け小焼け
+const S = {
+  name: "", money: 100, time: START, chimed: false,
+  bought: [],                // 買った駄菓子（ぜんぶ）
+  eaten: [],                 // その場で食べた
+  pocket: [],                // ポケットにとってある（マサルにあげられる）
+  secret: false,             // マサルから改造の秘密を聞き出した
+  bribe: null,               // 口を割らせた駄菓子
+  askedFree: false,          // ただで聞いて断られた
+  retreats: 0,               // 勝負のとちゅうで店に戻った回数
+  practice: false,           // 「いまのは練習な」を使った
+  cars: ["red"],             // 持っているスーパーカー消しゴム
+  car: "red",                // 勝負に使う消しゴム
+  gacha: [],                 // ガチャの結果
+  sawWeight: false,          // マサルの消しゴムの裏を見た（重りの手がかり）
+  staples: false,            // ホチキスの芯を買った
+  weighted: [],              // 底に芯を埋めた消しゴム
+  atari: false,              // ガチャの当たりの紙を持っている
+  gotGold: false,            // 当たりの紙を金色の消しゴムと交換した
+  shook: false,              // ガチャを揺らしておばちゃんにどなられた
+  balls: [],                 // 持っているスーパーボール
+  sbThrows: 0,               // 縁台の下に投げた回数
+  sbSpin: false,             // 回転のかけ方に気づいた
+  sbBack: 0,                 // 手元に戻ってきた回数
+  sbDrain: 0,                // 側溝に落とした回数
+  kuji: null,                // 'win' | 'lose'
+  peeked: false,             // くじをのぞいてバレた
+  pen: "normal",             // normal | bought | kaizo
+  battle: null,              // 'win' | 'lose' | 'selfout' | 'draw'
+};
+const $ = id => document.getElementById(id);
+document.addEventListener("contextmenu", e => e.preventDefault());
+
+/* =========================================================
+   音楽（BGM）
+   ・http(s)で開いたときは Web Audio でつなぎ目なしにループ
+   ・パソコンのファイルを直接開いたとき（file://）は audio 要素でループ
+   ========================================================= */
+const MUSIC = { mise: "../audio/dagashi_01_mise_loop.flac", shoubu: "../audio/dagashi_02_shoubu_loop.flac", chime: "../audio/dagashi_03_yuyake_chime.mp3" };
+const BGM = { on: true, vol: 0.5, ac: null, out: null, bufs: {}, cur: null, want: null, node: null, el: null };
+function bgmInit() {
+  try {
+    BGM.ac = knockSound.ac || (knockSound.ac = new (window.AudioContext || window.webkitAudioContext)());
+    if (BGM.ac.state === "suspended") BGM.ac.resume();
+    if (!BGM.out) { BGM.out = BGM.ac.createGain(); BGM.out.gain.value = BGM.vol; BGM.out.connect(BGM.ac.destination); }
+  } catch (e) {}
+}
+async function bgmLoad(name) {
+  if (name in BGM.bufs) return BGM.bufs[name];
+  try {
+    if (location.protocol === "file:") throw 0;
+    const ab = await (await fetch(MUSIC[name])).arrayBuffer();
+    BGM.bufs[name] = await BGM.ac.decodeAudioData(ab);
+  } catch (e) { BGM.bufs[name] = null; }
+  return BGM.bufs[name];
+}
+function bgmStop() {
+  if (BGM.node) { const { src, g } = BGM.node, t = BGM.ac.currentTime; g.gain.setTargetAtTime(0, t, 0.15); src.stop(t + 0.8); BGM.node = null; }
+  if (BGM.el) { const el = BGM.el; BGM.el = null; let v = el.volume; const iv = setInterval(() => { v -= 0.06; if (v <= 0) { clearInterval(iv); el.pause(); } else el.volume = v; }, 40); }
+}
+async function bgm(name) {
+  BGM.want = name;
+  if (!BGM.ac || BGM.cur === name) return;
+  bgmStop(); BGM.cur = name;
+  if (!name || !BGM.on) return;
+  const buf = await bgmLoad(name);
+  if (BGM.want !== name || BGM.cur !== name || !BGM.on) return;
+  if (buf) {
+    const src = BGM.ac.createBufferSource(), g = BGM.ac.createGain(), t = BGM.ac.currentTime;
+    src.buffer = buf; src.loop = true; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 0.6);
+    src.connect(g).connect(BGM.out); src.start(); BGM.node = { src, g };
+  } else {
+    const el = new Audio(MUSIC[name]); el.loop = true; el.volume = BGM.vol; el.play().catch(() => {}); BGM.el = el;
+  }
+}
+$("sndBtn").onclick = () => {
+  BGM.on = !BGM.on; $("sndBtn").classList.toggle("off", !BGM.on); $("sndBtn").textContent = BGM.on ? "♪ 音あり" : "♪ 音なし";
+  if (!BGM.on) { bgmStop(); BGM.cur = null; } else { bgmInit(); const w = BGM.want; BGM.cur = null; bgm(w); }
+};
+
+/* =========================================================
+   HUD
+   ========================================================= */
+function coins(yen) {
+  const out = []; let r = yen;
+  [[100,"c100"],[50,"c50"],[10,"c10"]].forEach(([v,c]) => { while (r >= v) { out.push(`<span class="coin ${c}">${v}</span>`); r -= v; } });
+  return out.join("");
+}
+function fmt(t) { return `${Math.floor(t/60)}:${String(t%60).padStart(2,"0")}`; }
+function hud() {
+  $("money").innerHTML = coins(S.money) + `<span>のこり ${S.money}円</span>`;
+  $("time").textContent = fmt(Math.min(S.time, CHIME));
+  $("skyfill").style.width = Math.min(100, (S.time - START) / (CHIME - START) * 100) + "%";
+}
+function spend(yen, min) { S.money -= yen; S.time += min; hud(); }
+
+/* =========================================================
+   メッセージ（クリックで送る）
+   ========================================================= */
+let msgQueue = [], msgDone = null;
+function say(lines, done) { msgQueue = lines.slice(); msgDone = done || null; nextMsg(); }
+function nextMsg() {
+  const box = $("msg");
+  if (!msgQueue.length) { box.style.display = "none"; const d = msgDone; msgDone = null; d && d(); return; }
+  const l = msgQueue.shift();
+  if (l.face) setFace(l.face);
+  const t = (l.t || "").replaceAll("{name}", S.name);
+  box.querySelector(".who").style.display = l.who ? "block" : "none";
+  box.querySelector(".who").textContent = l.who || "";
+  box.querySelector(".body").innerHTML = t;
+  box.style.display = "block";
+}
+$("msg").addEventListener("click", nextMsg);
+
+function setFace(f) {
+  $("bg").src = f === "mienuku" ? "../images/obachan_mienuku.jpg" : f === "none" ? "../images/tennai.jpg" : "../images/obachan_normal.jpg";
+}
+
+/* =========================================================
+   選択パネル
+   ========================================================= */
+function panel(title, desc, opts) {
+  const p = $("panel");
+  p.querySelector("h2").textContent = title;
+  p.querySelector("p").textContent = desc || "";
+  const box = p.querySelector(".opts"); box.innerHTML = "";
+  opts.forEach(o => {
+    const b = document.createElement("button");
+    b.className = "btn" + (o.cancel ? " cancel" : "");
+    b.innerHTML = `<span>${o.label}</span>` + (o.cost ? `<span class="cost">${o.cost}</span>` : "");
+    if (o.disabled) b.disabled = true;
+    b.onclick = () => { p.style.display = "none"; o.go && o.go(); };
+    box.appendChild(b);
+  });
+  p.style.display = "block";
+}
+const CANCEL = { label: "やめておく", cancel: true, go: () => shopIdle() };
+
+/* =========================================================
+   シーン：タイトル → 下校
+   ========================================================= */
+$("startBtn").onclick = () => {
+  bgmInit(); bgm("mise");
+  // スマホ：できる端末では全画面＋横向き固定（iPhoneのSafariは非対応なので何もしない）
+  if (matchMedia("(pointer: coarse)").matches) {
+    try { const el = document.documentElement, rf = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (rf) Promise.resolve(rf.call(el)).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock("landscape").catch(() => {})).catch(() => {}); } catch (e) {}
+  }
+  S.name = ($("nameInput").value || "").trim() || "ひろし";
+  $("title").style.display = "none";
+  $("street").style.display = "block";
+  $("hud").style.display = "flex"; hud();
+  say([
+    { t: "キーンコーンカーンコーン……。" },
+    { t: "ポケットの中で、100円玉がじっとり温かい。今日の100円だ。" },
+    { who: "マサル", t: "おい、{name}！" },
+    { who: "マサル", t: "あとで店の前でスーパーカー消しゴムの勝負な！ 負けたら消しゴム1個な！" },
+    { who: "マサル", t: "へへへ。今日のおれは負けねえぞ。" },
+    { who: "マサル", t: "あとさ、知ってる？ 店のガチャに、金色のスーパーカーが入ってるらしいぜ。機械を揺らすと出やすいんだって。兄貴が言ってた。" },
+    { t: "マサルはポケットを押さえて、にやにやしながら走っていった。……やけに自信満々だ。" },
+  ], enterShop);
+};
+
+/* =========================================================
+   シーン：駄菓子屋の店内
+   ========================================================= */
+const HOTS = [
+  { id: "dagashi", label: "駄菓子のびん", x: 9,  y: 9,  w: 22, h: 44, go: () => openDagashi() },
+  { id: "kuji",    label: "ひもくじ 20円", x: 53, y: 1,  w: 10, h: 28, top: true, go: () => openKuji() },
+  { id: "pen",     label: "文房具のたな",   x: 75, y: 46, w: 21, h: 28, go: () => openPen() },
+];
+function buildHots() {
+  const box = $("hotspots"); box.innerHTML = "";
+  HOTS.forEach(h => {
+    const d = document.createElement("div");
+    d.className = "hot" + (h.top ? " top" : "");
+    Object.assign(d.style, { left: h.x + "%", top: h.y + "%", width: h.w + "%", height: h.h + "%" });
+    d.innerHTML = `<div class="tag">${h.label}</div>`;
+    d.onclick = () => { if (!d.classList.contains("disabled")) { hideShopUI(); h.go(); } };
+    box.appendChild(d);
+  });
+}
+function hideShopUI() { $("hotspots").style.display = "none"; $("leave").style.display = "none"; $("toGacha").style.display = "none"; }
+function shopIdle() {
+  if (checkChime()) return;
+  setFace("normal");
+  $("hotspots").style.display = "block";
+  setLeaveLabel(); $("leave").style.display = "block"; $("toGacha").style.display = "block";
+}
+function enterShop() {
+  $("street").style.display = "none";
+  $("bg").style.display = "block";
+  S.time = START + 10; hud();
+  buildHots();
+  say([
+    { who: "おばちゃん", face: "normal", t: "はい、おかえり。……あら{name}、ランドセルしょったまま来たの。" },
+    { t: "（光っているところを押すと、買ったり遊んだりできる。お金と時間はどんどん減っていく。）" },
+  ], shopIdle);
+}
+
+/* ---- 駄菓子 ---- */
+const DAGASHI = [
+  { n: "きなこ棒", y: 10, line: "当たりのつまようじが出たら、もう1本。……今日はハズレ。口の中がきなこだらけだ。" },
+  { n: "ふ菓子", y: 20, line: "でっかい。食べても食べても減らない。こぼした黒砂糖をおばちゃんに見られた。" },
+  { n: "ココアシガレット", y: 30, line: "大人のまねして、指にはさんでフーッ。……ちょっとかっこいい。" },
+];
+function openDagashi() {
+  panel("駄菓子のびん", "どれにする？（ひとつ5分）", [
+    ...DAGASHI.map(d => ({ label: d.n, cost: `${d.y}円`, disabled: S.money < d.y,
+      go: () => { spend(d.y, 5); S.bought.push(d.n); eatOrKeep(d); } })),
+    CANCEL,
+  ]);
+}
+
+function eatOrKeep(d) {
+  panel(`${d.n}を買った`, "どうする？", [
+    { label: "その場で食べる", go: () => { S.eaten.push(d.n); say([{ t: d.line }], shopIdle); } },
+    { label: "ポケットにとっておく", go: () => { S.pocket.push(d.n); say([{ t: `${d.n}をポケットにしまった。あとで何かに使えるかもしれない。` }], shopIdle); } },
+  ]);
+}
+
+/* ---- ひもくじ ---- */
+function openKuji() {
+  panel("ひもくじ　1回20円", "ひもを1本引く。先に大きなイチゴ飴がついていたら当たり。", [
+    { label: "1本引く", cost: "20円・5分", disabled: S.money < 20, go: () => pullKuji() },
+    { label: "ひもの根元をのぞいて当たりを探す", cost: "10分", disabled: S.peeked, go: () => peekKuji() },
+    CANCEL,
+  ]);
+}
+function pullKuji() {
+  spend(20, 5);
+  const win = Math.random() < (1 / 6);
+  S.kuji = win ? "win" : (S.kuji === "win" ? "win" : "lose");
+  say(win ? [
+    { t: "……重い！ ひもの先に、げんこつみたいなイチゴ飴がぶら下がってきた！" },
+    { who: "おばちゃん", t: "あらまあ、大当たり。今日はついてるね。" },
+  ] : [
+    { t: "スルスル……。小指の先くらいの飴がついてきた。" },
+    { who: "おばちゃん", t: "はい残念。また明日ね。" },
+  ], shopIdle);
+}
+function peekKuji() {
+  S.peeked = true; spend(0, 10);
+  say([
+    { t: "束のすきまから、ひもの根元をそーっとのぞきこむ。どれがどこにつながってるか……" },
+    { who: "おばちゃん", face: "mienuku", t: "……{name}。" },
+    { who: "おばちゃん", face: "mienuku", t: "のぞいたって分かんないよ。そういうふうに束ねてあるんだから。" },
+    { who: "おばちゃん", face: "normal", t: "引くなら引く。引かないなら、どいたどいた。" },
+  ], shopIdle);
+}
+
+/* ---- ボールペン ---- */
+function openPen() {
+  const opts = [];
+  if (S.pen === "normal") opts.push({ label: "ボールペンを買う", cost: "30円・5分", disabled: S.money < 30, go: () => {
+    spend(30, 5); S.pen = "bought";
+    say([{ who: "おばちゃん", t: "ボールペン？ 宿題でもするのかい。えらいねえ。" }, { t: "（えらくはない。）" }], () => openPen());
+  } });
+  if (S.pen === "bought" && S.secret) opts.push({ label: "ボールペンを改造する", cost: "20分", go: () => {
+    spend(0, 20); S.pen = "kaizo";
+    say([
+      { t: "店先の縁台で、筆箱のカッターでギコギコ。ばねを2本ねじこむ。指が痛い。" },
+      { t: "カチッ。……ノックが、さっきと全然ちがう。これは、飛ぶ。" },
+    ], () => openPen());
+  } });
+  if (S.sawWeight && !S.staples) opts.push({ label: "ホチキスの芯を買う", cost: "10円・5分", disabled: S.money < 10, go: () => {
+    spend(10, 5); S.staples = true;
+    say([
+      { who: "おばちゃん", face: "mienuku", t: "ホチキスの芯？ ……あんた、ホチキス持ってないだろ。" },
+      { who: "おばちゃん", face: "normal", t: "まあいいけどね。さっきもマサルくんの兄ちゃんが同じもの買ってったよ。" },
+    ], () => openPen());
+  } });
+  if (S.staples) S.cars.filter(c => !S.weighted.includes(c)).forEach(col => opts.push({
+    label: `${CARS[col].short}の消しゴムの底に芯を埋める`, cost: "10分", go: () => {
+      spend(0, 10); S.weighted.push(col);
+      say([
+        { t: `${CARS[col].short}の消しゴムの底に、ホチキスの芯を1本ずつ押しこむ。……ずしっ。` },
+        { t: "持った感じが、マサルのと同じになった。" },
+      ], () => openPen());
+    } }));
+  const desc = S.pen === "bought" && !S.secret
+    ? "買ったボールペンは、ちょっとだけノックが固い。……でも、マサルのあの飛び方はこんなもんじゃなかった。"
+    : S.pen === "kaizo" ? "改造ボールペンはポケットの中。たなには、ノートや鉛筆やのりが並んでいる。" : "ノックが固そうなボールペンや、ノートや鉛筆が並んでいる。";
+  // マサルの消しゴムの裏を見たあとだけ、ホチキスの芯に目が行く
+  const hint = S.sawWeight && !S.staples ? "……すみっこに、ホチキスの芯の小箱がある。" : "";
+  panel("文房具のたな", desc + hint, [...opts, CANCEL]);
+}
+
+/* ---- ガチャガチャ（店先・1回20円） ---- */
+// 機械の位置（gacha.jpg 上の％）。まん中の1台がスーパーカー消しゴム
+const GACHA_HOT = { x: 30, y: 11, w: 17, h: 59 };
+const GACHA_SIDE = { gHotL: { x: 16.5, y: 13, w: 13, h: 57 }, gHotR: { x: 47, y: 14, w: 13, h: 56 } };
+const G = { coins: 0, turned: 0, lastAng: null, dragging: false, result: null, stage: "idle" };
+$("toGacha").onclick = () => {
+  hideShopUI(); setFace("normal");
+  $("gacha").style.display = "block"; gachaIdle();
+  if (!S.seenGacha) {
+    S.seenGacha = true;
+    say([{ t: "店先に、ガチャガチャが3台ならんでいる。まん中のがスーパーカー消しゴムだ。" },
+         { t: "（光っている機械を押すと、回せる。）" }], gachaIdle);
+  }
+};
+function gachaIdle() {
+  if (S.time >= CHIME) { $("gacha").style.display = "none"; $("bg").style.display = "block"; return checkChime(); }
+  Object.assign($("gHot").style, { left: GACHA_HOT.x + "%", top: GACHA_HOT.y + "%", width: GACHA_HOT.w + "%", height: GACHA_HOT.h + "%", display: "block" });
+  Object.entries(GACHA_SIDE).forEach(([id, r]) => Object.assign($(id).style, { left: r.x + "%", top: r.y + "%", width: r.w + "%", height: r.h + "%", display: "block" }));
+  $("gBack").style.display = "flex"; $("gShake").style.display = S.shook ? "none" : "flex";
+  $("toSB").style.display = S.balls.length ? "flex" : "none";
+  $("gUI").style.display = "none";
+}
+function gachaHideIdle() { ["gHot", "gHotL", "gHotR", "gBack", "gShake", "toSB"].forEach(id => $(id).style.display = "none"); }
+$("gBack").onclick = () => {
+  $("gacha").style.display = "none";
+  if (S.atari && !S.gotGold) return exchangeAtari();
+  say([{ who: "おばちゃん", face: "normal", t: "おかえり。何か出たかい。" }], shopIdle);
+};
+$("gShake").onclick = () => {
+  gachaHideIdle(); S.shook = true; spend(0, 5);
+  $("gUI").style.display = "block"; $("gUI").classList.add("shake");
+  gachaSound("shake");
+  setTimeout(() => { $("gUI").classList.remove("shake"); $("gUI").style.display = "none"; }, 650);
+  setTimeout(() => say([
+    { t: "ガタガタガタッ！ 機械の中で、カプセルがジャラジャラ鳴った。" },
+    { who: "おばちゃん", face: "mienuku", t: "こらっ！ {name}！ 揺らしたって中身は変わらないよ！" },
+    { who: "おばちゃん", face: "mienuku", t: "それにね、その機械は重たいんだから、倒れたら大けがだよ。" },
+    { t: "……マサルの兄貴のうわさは、あてにならない。" },
+  ], gachaIdle), 700);
+};
+$("gHot").onclick = () => { gachaHideIdle(); openGachaUI("car"); };
+// 左右の機械（いまは見るだけ。いずれ回せるようにする）
+$("gHotL").onclick = () => {
+  gachaHideIdle();
+  if (S.seenBallGacha) return openGachaUI("ball");
+  S.seenBallGacha = true;
+  say([
+    { t: "スーパーボールのガチャ。ドームの中で、ラメ入りのやつがキラキラ光っている。" },
+    { t: "……そういえばマサルが言ってた。兄貴が縁台の下にスーパーボールを投げると、生き物みたいに手元に戻ってくるんだって。" },
+  ], () => openGachaUI("ball"));
+};
+$("gHotR").onclick = () => { gachaHideIdle(); say([
+  { t: "怪獣消しゴムのガチャ。台紙に、角のはえたのや、しっぽの長いのがずらりと描いてある。" },
+  { t: "……ちょっとほしい。でも今日は、スーパーカーだ。" },
+], gachaIdle); };
+$("gClose").onclick = () => { if (G.stage === "turning" || G.stage === "dropped") return; $("gUI").style.display = "none"; gachaIdle(); };
+
+// スーパーボールの見た目（絵は使わずに描く）
+const BALLS = {
+  lame:   { ja: "ラメ入り",   base: "#1d2f8a", hi: "#6f8cff" },
+  marble: { ja: "マーブル",   base: "#d8452c", hi: "#ffd07a" },
+  clear:  { ja: "すきとおった", base: "rgba(120,220,200,.55)", hi: "#e9fffb" },
+};
+function drawBall(c, x, y, r, kind, rot) {
+  const b = BALLS[kind];
+  c.save(); c.translate(x, y); c.rotate(rot || 0);
+  const g = c.createRadialGradient(-r * .35, -r * .35, r * .1, 0, 0, r);
+  g.addColorStop(0, b.hi); g.addColorStop(1, b.base);
+  c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fill();
+  if (kind === "marble") { c.strokeStyle = "rgba(255,240,200,.85)"; c.lineWidth = r * .22; c.beginPath(); c.moveTo(-r, -r * .2); c.bezierCurveTo(-r * .3, r * .6, r * .3, -r * .6, r, r * .2); c.stroke(); }
+  else if (kind === "lame") { c.fillStyle = "#fff"; [[.3, -.2], [-.4, .3], [.1, .5], [-.2, -.5], [.55, .25]].forEach(([a, b2]) => { c.fillRect(a * r, b2 * r, r * .12, r * .12); }); }
+  else { c.strokeStyle = "rgba(255,255,255,.7)"; c.lineWidth = r * .12; c.beginPath(); c.arc(0, 0, r * .6, -.4, 1.2); c.stroke(); }
+  c.strokeStyle = "rgba(0,0,0,.25)"; c.lineWidth = Math.max(1, r * .06); c.beginPath(); c.moveTo(-r * .9, 0); c.lineTo(r * .9, 0); c.stroke();   // 回転が見える目印
+  c.restore();
+}
+function ballDataURL(kind, size = 120) {
+  const cv2 = document.createElement("canvas"); cv2.width = cv2.height = size;
+  drawBall(cv2.getContext("2d"), size / 2, size / 2, size * .42, kind, -0.5); return cv2.toDataURL();
+}
+function openGachaUI(kind) {
+  G.kind = kind || G.kind || "car";
+  G.coins = 0; G.turned = 0; G.stage = "coin"; G.result = null;
+  $("gUI").classList.toggle("ball", G.kind === "ball");
+  $("gTtl").textContent = G.kind === "ball" ? "スーパーボール　1回20円" : "スーパーカー消しゴム　1回20円";
+  $("gCard").innerHTML = G.kind === "ball"
+    ? Object.keys(BALLS).map(k => `<img src="${ballDataURL(k)}" alt="" style="height:70%">`).join("") + `<span class="q">？</span>`
+    : `<img src="../images/car_red.png" alt=""><img src="../images/car_yellow.png" alt=""><img src="../images/car_green.png" alt=""><span class="q">？</span>`;
+  $("gUI").style.display = "block"; $("prize").style.display = "none";
+  $("capsule").className = ""; $("slot").classList.remove("done");
+  $("knob").classList.add("off"); $("knobRot").setAttribute("transform", "rotate(0)");
+  $("gClose").style.display = "flex";
+  $("knobHint").textContent = S.money < 20 ? "お金が足りない……" : "まず10円玉を2枚入れる";
+  $("slot").querySelector(".lbl").innerHTML = "10円玉を<br>入れる（0/2）";
+}
+$("slot").onclick = () => {
+  if (G.stage !== "coin" || S.money < 20 - G.coins * 10) return;
+  G.coins++; spend(10, 0); gachaSound("coin");
+  $("slot").querySelector(".lbl").innerHTML = `10円玉を<br>入れる（${G.coins}/2）`;
+  if (G.coins === 2) {
+    G.stage = "turn"; spend(0, 5); $("slot").classList.add("done"); $("knob").classList.remove("off");
+    $("knobHint").textContent = "ハンドルをつかんで、ぐるっと1回まわす"; $("gClose").style.display = "none";
+  }
+};
+// ハンドルを回す（ドラッグで角度を足していく。時計回りだけ数える）
+function knobAngle(e) {
+  const r = $("knob").getBoundingClientRect();
+  return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2));
+}
+$("knob").addEventListener("pointerdown", e => {
+  if (G.stage !== "turn") return;
+  G.dragging = true; G.lastAng = knobAngle(e); $("knob").setPointerCapture(e.pointerId); $("knob").style.cursor = "grabbing";
+});
+$("knob").addEventListener("pointermove", e => {
+  if (!G.dragging || G.stage !== "turn") return;
+  const a = knobAngle(e); let d = a - G.lastAng;
+  if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2;
+  G.lastAng = a;
+  if (d <= 0) return;                                  // 逆には回らない
+  const before = Math.floor(G.turned / (Math.PI / 2));
+  G.turned += d;
+  if (Math.floor(G.turned / (Math.PI / 2)) > before) gachaSound("click");   // 90°ごとにガチャッ
+  $("knobRot").setAttribute("transform", `rotate(${G.turned * 180 / Math.PI})`);
+  if (G.turned >= Math.PI * 2) { G.dragging = false; dropCapsule(); }
+});
+$("knob").addEventListener("pointerup", () => { G.dragging = false; $("knob").style.cursor = ""; });
+
+function dropCapsule() {
+  G.stage = "dropped"; $("knob").classList.add("off"); $("knobHint").textContent = "";
+  const r = Math.random();
+  G.result = G.kind === "ball" ? (r < 0.35 ? "lame" : r < 0.7 ? "marble" : "clear")
+                               : (r < 0.08 ? "atari" : r < 0.46 ? "yellow" : r < 0.84 ? "green" : "red");
+  const col = ["#e8c020", "#3a9a3a", "#d8322a", "#3b6fd8", "#f08a24", "#c04fd0"][Math.floor(Math.random() * 6)];
+  $("capsule").querySelector(".bot").style.background = `radial-gradient(circle at 35% 30%, #fff8, ${col} 55%)`;
+  setTimeout(() => { gachaSound("drop"); $("capsule").className = "drop"; $("knobHint").textContent = "カプセルを押して、ひねって開ける"; }, 350);
+}
+$("capsule").onclick = () => {
+  if (G.stage !== "dropped") return;
+  G.stage = "opened"; gachaSound("open"); $("capsule").classList.add("open");
+  setTimeout(showPrize, 550);
+};
+function showPrize() {
+  const res = G.result, pz = $("prize");
+  S.gacha.push(res);
+  pz.innerHTML = res === "atari" ? `<div class="paper">あたり</div>`
+    : BALLS[res] ? `<img src="${ballDataURL(res, 200)}" alt="" style="width:18vmin">` : `<img src="../images/car_${res}.png" alt="">`;
+  pz.style.display = "block"; $("capsule").style.display = "none";
+  let lines;
+  if (BALLS[res]) {
+    const first = !S.balls.length; S.balls.push(res);
+    lines = [
+      { t: `${BALLS[res].ja}のスーパーボールだ！ 手のひらで軽く落とすと、ポーン、と胸の高さまではね返ってきた。` },
+      ...(first ? [{ t: "（店先で「縁台の下でスーパーボール」ができるようになった。）" }] : []),
+    ];
+  } else if (res === "atari") {
+    S.atari = true;
+    lines = [
+      { t: "……消しゴムじゃない。小さくたたんだ紙が1枚入っている。" },
+      { t: "広げると——赤い字で「あたり」！" },
+      { t: "当たりの紙は、店のおばちゃんに見せると景品と取りかえてもらえるはずだ。" },
+    ];
+  } else if (S.cars.includes(res)) {
+    S.pocket.push(`${CARS[res].short}のスーパーカー消しゴム`);
+    lines = [
+      { t: `${CARS[res].short}のスーパーカー消しゴムだ。` },
+      { t: "……もう持ってるやつだ。ダブった。ポケットにしまっておこう。だれかと交換できるかもしれない。" },
+    ];
+  } else {
+    S.cars.push(res);
+    lines = [
+      { t: `やった！ ${CARS[res].short}のスーパーカー消しゴムだ！` },
+      { t: res === "yellow" ? "まるっこくて、持つとちょっとずっしりしている。" : "細長くて、底がつるつるしている。よく滑りそうだ。" },
+      { t: "（勝負の前に、使う消しゴムを選べるようになった。）" },
+    ];
+  }
+  say(lines, () => {
+    pz.style.display = "none";
+    if (S.time >= CHIME) { $("gUI").style.display = "none"; return gachaIdle(); }
+    openGachaUI();
+    $("gClose").style.display = "flex";
+  });
+}
+function exchangeAtari() {
+  S.gotGold = true; S.atari = false;
+  if (!S.cars.includes("gold")) S.cars.push("gold");
+  say([
+    { t: "店に入って、おばちゃんに「あたり」の紙をそっと差し出した。" },
+    { who: "おばちゃん", face: "normal", t: "あらまあ、当たりじゃないの。ちょっと待ってな。" },
+    { t: "おばちゃんは奥の引き出しをごそごそやって、何かを手のひらにのせた。" },
+    { who: "おばちゃん", face: "normal", t: "はい、金色のスーパーカー。これはカプセルには入ってないんだよ。当たりの紙と取りかえるだけ。" },
+    { t: "……金色のは、ほんとにあった。でも、ガチャの中には入っていなかった。マサルのうわさは、半分だけ本当だった。" },
+    { t: "（勝負の前に、金色の消しゴムを選べるようになった。）" },
+  ], shopIdle);
+}
+/* =========================================================
+   ミニゲーム：縁台の下でスーパーボール（横から見たところ）
+   スーパーボールはゴムが滑らないので、はねるたびに
+   「進む向き」と「回転」が入れかわる（ざらざらの完全弾性球）。
+   ・縁台くぐり：床→台の裏→床とはねると、回転がひっくり返って手元に戻る
+   ・ブーメラン：逆回転をかけて床に投げると、はねたとたんに戻ってくる
+   ========================================================= */
+const SB = { FLOOR: 560, UNDER: 432, TOP: 385, TX0: 448, TX1: 1088, R: 8, G: 0.4, EN: 0.92, A: 0.4, LOSS: 0.99,
+             HX: 160, HY: 470, VMAX: 24, SPIN: 14.4, DRAIN: 1185 };
+const sbcv = $("sbcv"), sbx = sbcv.getContext("2d");
+const B = { state: "aim", x: 0, y: 0, vx: 0, vy: 0, s: 0, rot: 0, under: false, touch: false, fb: 0, drag: false, dp: null, kind: "lame", t: 0, trail: [] };
+$("toSB").onclick = () => {
+  gachaHideIdle(); $("gacha").style.display = "none"; $("sb").style.display = "block";
+  B.kind = S.balls[S.balls.length - 1]; sbReset();
+  sbLoop();
+  if (!S.sbDemo) {
+    S.sbDemo = true; B.state = "demo"; sbHintText();
+    return say([
+      { t: "縁台の横にしゃがむ。台の下は、ボールがちょうど通るくらいのすき間だ。" },
+      { who: "マサル", t: "おっ、スーパーボールじゃん。貸してみ。兄貴のマネ、見てろよ。" },
+      { t: "（いつのまにか、マサルが横にしゃがんでいた。）" },
+    ], sbDemo);
+  }
+  say([{ t: "もう一回。今度こそ、戻ってこい。" }], () => { B.state = "aim"; sbHintText(); });
+};
+$("sbBack").onclick = () => { $("sb").style.display = "none"; $("gacha").style.display = "block"; gachaIdle(); };
+$("spinIn").oninput = () => { const v = +$("spinIn").value; $("spinLbl").textContent = v < -15 ? `逆回転（強さ ${Math.round(-v / 20)}）` : v > 15 ? `前回転（強さ ${Math.round(v / 20)}）` : "回転なし"; };
+// マサルのお手本：引っぱる操作を見せてから、縁台くぐりが決まる球を1回投げる
+const SB_DEMO = { ang: 1.0, pw: 0.55 };
+function sbDemo() {
+  B.state = "demo"; B.drag = true; B.dp = { x: B.x, y: B.y }; sbHintText();
+  $("sbHint").textContent = "マサルのお手本：ボールを押したまま、投げたい方向と逆に引いて……";
+  const tx = B.x - Math.cos(SB_DEMO.ang) * SB_DEMO.pw * 160, ty = B.y - Math.sin(SB_DEMO.ang) * SB_DEMO.pw * 160;
+  let k = 0;
+  const iv = setInterval(() => {
+    k++; const f = Math.min(1, k / 40); B.dp = { x: B.x + (tx - B.x) * f, y: B.y + (ty - B.y) * f };
+    if (k === 70) {
+      clearInterval(iv); B.drag = false; $("sbHint").textContent = "……はなす！";
+      B.vx = Math.cos(SB_DEMO.ang) * SB_DEMO.pw * SB.VMAX; B.vy = Math.sin(SB_DEMO.ang) * SB_DEMO.pw * SB.VMAX; B.s = 0;
+      B.state = "fly"; B.demo = true; B.t = 0; B.under = false; B.touch = false; B.fb = 0; B.trail = []; gachaSound("open");
+    }
+  }, 25);
+}
+function sbReset() { Object.assign(B, { state: "aim", x: SB.HX, y: SB.HY, vx: 0, vy: 0, s: 0, rot: 0, under: false, touch: false, fb: 0, drag: false, trail: [] }); }
+function sbHintText() {
+  $("sbHint").textContent = B.state === "aim" ? "ボールを押したまま引いて、はなす" + (S.sbSpin ? "（下の目盛りで回転をかける）" : "") : "……";
+  $("sbSpin").style.display = S.sbSpin && B.state === "aim" ? "flex" : "none";
+  $("sbBack").style.display = B.state === "aim" ? "flex" : "none";
+  if (B.state === "demo") $("sbHint").textContent = "マサルのお手本";
+}
+function sbPos(e) { const r = sbcv.getBoundingClientRect(); return { x: (e.clientX - r.left) * 1280 / r.width, y: (e.clientY - r.top) * 720 / r.height }; }
+sbcv.addEventListener("pointerdown", e => {
+  if (B.state !== "aim" || $("msg").style.display === "block") return;
+  const p = sbPos(e); if (Math.hypot(p.x - B.x, p.y - B.y) > 60) return;
+  B.drag = true; B.dp = p; sbcv.setPointerCapture(e.pointerId);
+});
+sbcv.addEventListener("pointermove", e => { if (B.drag) B.dp = sbPos(e); });
+sbcv.addEventListener("pointerup", () => {
+  if (!B.drag) return; B.drag = false;
+  const dx = B.x - B.dp.x, dy = B.y - B.dp.y, d = Math.hypot(dx, dy); if (d < 12) return;
+  const pw = Math.min(d, 160) / 160, a = Math.atan2(dy, dx);
+  B.vx = Math.cos(a) * pw * SB.VMAX; B.vy = Math.sin(a) * pw * SB.VMAX;
+  B.s = S.sbSpin ? -(+$("spinIn").value / 100) * SB.SPIN : 0;     // 逆回転（左）＝ s が正
+  B.state = "fly"; B.t = 0; B.under = false; B.touch = false; B.fb = 0; B.trail = []; S.sbThrows++; spend(0, 2); sbHintText(); gachaSound("open");
+});
+// 床ではねたとき（s＝回転×半径。接点の速さ v＋s が逆向きになり、接点まわりの角運動量が保たれる）
+function sbBounce(v, s) { const A = SB.A, v2 = ((1 - A) * v - 2 * A * s) / (1 + A), s2 = (-2 * v + (A - 1) * s) / (1 + A); return [v2 * SB.LOSS, s2 * SB.LOSS]; }
+function sbBoing(vy) { try { const ac = knockSound.ac || (knockSound.ac = new (window.AudioContext || window.webkitAudioContext)()); const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+  o.type = "sine"; o.frequency.setValueAtTime(260 + Math.min(Math.abs(vy), 20) * 25, t); o.frequency.exponentialRampToValueAtTime(140, t + .12);
+  g.gain.setValueAtTime(Math.min(.35, Math.abs(vy) * .03), t); g.gain.exponentialRampToValueAtTime(.001, t + .15); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .16); } catch (e) {} }
+function sbStep() {
+  const P = SB, px = B.x, py = B.y; B.vy += P.G; B.x += B.vx; B.y += B.vy; B.t++;
+  if (B.y + P.R > P.FLOOR) {
+    if (B.x > P.DRAIN) return sbEnd("drain");
+    B.y = P.FLOOR - P.R; if (Math.abs(B.vy) > 1.2) sbBoing(B.vy); B.vy = -B.vy * P.EN; [B.vx, B.s] = sbBounce(B.vx, B.s); B.fb++;
+  }
+  const inX = B.x + P.R * .5 > P.TX0 && B.x - P.R * .5 < P.TX1;
+  if (inX && py + P.R <= P.TOP && B.y + P.R > P.TOP) {                 // 天板の上に落ちた
+    B.touch = true; B.y = P.TOP - P.R; sbBoing(B.vy); B.vy = -B.vy * P.EN; [B.vx, B.s] = sbBounce(B.vx, B.s);
+  } else if (inX && py - P.R >= P.UNDER && B.y - P.R < P.UNDER) {      // 台の裏に当たった（床の上下ひっくり返し）
+    B.y = P.UNDER + P.R; sbBoing(B.vy); B.vy = -B.vy * P.EN; const r = sbBounce(B.vx, -B.s); B.vx = r[0]; B.s = -r[1]; B.under = true;
+  } else if (B.y + P.R > P.TOP && B.y - P.R < P.UNDER) {               // 台の横っ面
+    if (px + P.R <= P.TX0 && B.x + P.R > P.TX0) { B.touch = true; B.x = P.TX0 - P.R; B.vx = -B.vx * .6; sbBoing(4); }
+    else if (px - P.R >= P.TX1 && B.x - P.R < P.TX1) { B.touch = true; B.x = P.TX1 + P.R; B.vx = -B.vx * .6; sbBoing(4); }
+  }
+  B.rot += -B.s / P.R * 0.5;
+  if (B.t % 2 === 0) { B.trail.push([B.x, B.y]); if (B.trail.length > 18) B.trail.shift(); }
+  // 手元に戻ってきた
+  if (B.x < P.HX + 60 && B.vx < 0 && B.fb > 0 && B.y > P.FLOOR - 120) return sbEnd(B.under ? "back" : B.touch ? "bounced" : "boomerang");
+  if (B.y < 40 && B.x > 370 && B.vy < 0) return sbEnd("away");      // 店のテントの上に乗った
+  if (B.x > 1300) return sbEnd("stop");
+  if (B.x < -20) return sbEnd("stop");
+  if (Math.abs(B.vx) < .08 && Math.abs(B.vy) < .6 && B.y > P.FLOOR - P.R - 1) return sbEnd(B.x > P.TX0 && B.x < P.TX1 ? "under" : "stop");
+  if (B.t > 1500) return sbEnd("stop");
+}
+function sbEnd(r) {
+  B.state = "end";
+  if (B.demo) {
+    B.demo = false;
+    const ok = r === "back";
+    return setTimeout(() => say(ok ? [
+      { t: "ポーン、ポン、ポーン……ボールは床と台の裏ではね返って、台の下から飛び出してきた。そのままマサルの手元へ。" },
+      { who: "マサル", t: "な？ 下に向かって、ほどほどの強さで投げんのがコツなんだって。兄貴が言ってた。" },
+      { who: "マサル", t: "……でも兄貴は、もっとへんなはね方もさせてたな。どうやんだっけ。ほら、やってみろよ。" },
+      { t: "（ボールを押したまま引いて、はなす。台の下をくぐらせて、手元まで戻ってきたら成功。）" },
+    ] : [
+      { who: "マサル", t: "……あれ？ いまのなし。兄貴はできるんだよ。ほら、やってみろよ。" },
+      { t: "（ボールを押したまま引いて、はなす。台の下をくぐらせて、手元まで戻ってきたら成功。）" },
+    ], () => { sbReset(); sbHintText(); }), 300);
+  }
+  const again = () => { sbReset(); if (checkSBChime()) return; sbHintText(); };
+  let L;
+  if (r === "back") {
+    S.sbBack++;
+    L = S.sbBack === 1 ? [
+      { t: "ポーン、ポン、ポーン……ボールが台の下から飛び出して、まっすぐこっちへ転がってきた！" },
+      { t: "戻ってきた！ ほんとに生き物みたいに、手元に帰ってきた！" },
+      { t: "……マサルの兄貴のうわさ、これは本当だった。" },
+    ] : [{ t: `また戻ってきた！（${S.sbBack}回目）` }];
+  } else if (r === "boomerang") {
+    S.sbBoom = (S.sbBoom || 0) + 1;
+    L = S.sbBoom === 1 ? [
+      { t: "床にたたきつけたボールが、はねたとたん——くるっと向きを変えて、こっちへ戻ってきた！" },
+      { t: "なんだこれ。ボールが勝手にブレーキかけて、バックしてきた。……おもしろい！" },
+      { t: "（でも、縁台の下はくぐっていない。マサルの兄貴の技は、まだだ。）" },
+    ] : [{ t: `ブーメランみたいに戻ってきた！（${S.sbBoom}回目）でも縁台はくぐっていない。` }];
+  } else if (r === "bounced") {
+    L = [{ t: "台にぶつかって、はね返ってきただけだ。……これはちがう。" }];
+  } else if (r === "drain") {
+    S.sbDrain++; spend(0, 5);
+    L = [{ t: "ボールは台の向こうまで抜けて——カチャン。側溝の格子のすき間に落ちた。" },
+         { t: "格子ぶたを持ち上げて、腕をつっこんで拾った。手が泥だらけだ。" }];
+  } else if (r === "away") {
+    spend(0, 5); S.sbRoof = (S.sbRoof || 0) + 1;
+    L = S.sbRoof === 1 ? [
+         { t: "ボールはとんでもない方向にはね上がって、店のテントの上に消えた……。" },
+         { who: "おばちゃん", face: "mienuku", t: "ちょっと！ 屋根に乗っけたの、だれだい！" },
+         { t: "おばちゃんが竹ぼうきで、テントの上からつつき落としてくれた。" }]
+      : [{ t: "またテントの上だ……。" },
+         { who: "おばちゃん", face: "mienuku", t: "{name}！ 今度乗っけたら、ボールは店であずかるからね！" }];
+  } else if (r === "under") {
+    L = [{ t: "ボールは台の下で力つきて、ころころ止まった。……はいつくばって取りにいく。" }];
+  } else {
+    L = [{ t: "ボールは向こうへ転がっていった。……戻ってこない。" }];
+  }
+  // 2回うまくいかなかったら、回転のことを思い出す
+  if (!S.sbSpin && S.sbThrows >= 3 && r !== "back") {
+    S.sbSpin = true;
+    L.push({ t: "……ふつうに投げても、戻ってこない。" },
+           { t: "そういえばマサルが言ってた。兄貴は指先でボールをこすって、へんなはね方をさせてたって。" },
+           { t: "（ボールに回転をかけられるようになった。回転しだいで、はね方がまるで変わる。）" });
+  }
+  setTimeout(() => say(L, again), 300);
+}
+function checkSBChime() {
+  if (S.time < CHIME) return false;
+  $("sb").style.display = "none"; $("bg").style.display = "block"; return checkChime();
+}
+let sbAnim = null;
+function sbLoop() {
+  cancelAnimationFrame(sbAnim);
+  const tick = () => {
+    if ($("sb").style.display === "none") return;
+    if (B.state === "fly") sbStep();
+    sbDraw(); sbAnim = requestAnimationFrame(tick);
+  };
+  tick();
+}
+function sbDraw() {
+  const c = sbx; c.clearRect(0, 0, 1280, 720);
+  // 手元の目印
+  c.fillStyle = "rgba(255,230,120,.18)"; c.beginPath(); c.ellipse(SB.HX, SB.FLOOR + 4, 70, 12, 0, 0, Math.PI * 2); c.fill();
+  // 残像
+  B.trail.forEach(([x, y], i) => { c.fillStyle = `rgba(255,255,255,${i / B.trail.length * .25})`; c.beginPath(); c.arc(x, y, SB.R * .7, 0, Math.PI * 2); c.fill(); });
+  // 影
+  const h = Math.max(0, SB.FLOOR - B.y); c.fillStyle = `rgba(0,0,0,${Math.max(.08, .35 - h / 600)})`;
+  c.beginPath(); c.ellipse(B.x, SB.FLOOR - 1, SB.R * (1 + h / 300), SB.R * .35, 0, 0, Math.PI * 2); c.fill();
+  drawBall(c, B.x, B.y, SB.R * (B.state === "aim" || B.state === "demo" ? 2.3 : 1.7), B.kind, B.rot);
+  if (B.drag) {
+    const dx = B.x - B.dp.x, dy = B.y - B.dp.y, d = Math.min(Math.hypot(dx, dy), 160), a = Math.atan2(dy, dx);
+    c.strokeStyle = "#ffe36b"; c.lineWidth = 6; c.setLineDash([12, 8]);
+    c.beginPath(); c.moveTo(B.x, B.y); c.lineTo(B.x + Math.cos(a) * d * 1.2, B.y + Math.sin(a) * d * 1.2); c.stroke(); c.setLineDash([]);
+    c.fillStyle = "rgba(0,0,0,.5)"; c.fillRect(40, 70, 260, 22); c.fillStyle = "#ffe36b"; c.fillRect(40, 70, 260 * d / 160, 22);
+    if (B.state === "demo") {   // お手本：指の位置と、引っぱっているゴムひも
+      c.strokeStyle = "rgba(255,255,255,.6)"; c.lineWidth = 3; c.beginPath(); c.moveTo(B.x, B.y); c.lineTo(B.dp.x, B.dp.y); c.stroke();
+      c.fillStyle = "rgba(255,255,255,.75)"; c.beginPath(); c.arc(B.dp.x, B.dp.y, 16, 0, Math.PI * 2); c.fill();
+      c.font = "bold 22px 'Zen Maru Gothic', sans-serif"; c.textAlign = "center"; c.lineWidth = 5; c.strokeStyle = "rgba(0,0,0,.7)";
+      c.strokeText("指", B.dp.x, B.dp.y - 24); c.fillStyle = "#fff"; c.fillText("指", B.dp.x, B.dp.y - 24);
+    }
+  } else if (B.state === "aim") {
+    const t = performance.now();
+    c.strokeStyle = `rgba(255,230,120,${.55 + .4 * Math.sin(t / 300)})`; c.lineWidth = 5;
+    c.beginPath(); c.arc(B.x, B.y, 38 + 4 * Math.sin(t / 300), 0, Math.PI * 2); c.stroke();
+    // 目印：ボールの上に「ここを引っぱる」
+    const by = B.y - 72 + 6 * Math.sin(t / 250);
+    c.font = "bold 24px 'Zen Maru Gothic', sans-serif"; c.textAlign = "center"; c.lineWidth = 6; c.strokeStyle = "rgba(0,0,0,.7)";
+    c.strokeText("ここを引っぱる", B.x, by - 14); c.fillStyle = "#ffe36b"; c.fillText("ここを引っぱる", B.x, by - 14);
+    c.beginPath(); c.moveTo(B.x - 12, by); c.lineTo(B.x + 12, by); c.lineTo(B.x, by + 16); c.closePath(); c.fill();
+  }
+}
+
+function gachaSound(kind) {
+  try {
+    const ac = knockSound.ac || (knockSound.ac = new (window.AudioContext || window.webkitAudioContext)());
+    const t = ac.currentTime;
+    const blip = (f, d, type = "square", vol = .2, at = 0) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t + at);
+      g.gain.setValueAtTime(vol, t + at); g.gain.exponentialRampToValueAtTime(.001, t + at + d); o.connect(g).connect(ac.destination); o.start(t + at); o.stop(t + at + d); };
+    const noise = (d, fq, vol, at = 0) => { const b = ac.createBuffer(1, ac.sampleRate * d, ac.sampleRate), x = b.getChannelData(0);
+      for (let i = 0; i < x.length; i++) x[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / x.length, 3);
+      const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); f.type = "bandpass"; f.frequency.value = fq; g.gain.value = vol;
+      s.buffer = b; s.connect(f).connect(g).connect(ac.destination); s.start(t + at); };
+    if (kind === "coin") { blip(2400, .25, "sine", .15); blip(3100, .2, "sine", .1, .06); noise(.05, 4000, .4, .12); }
+    if (kind === "click") { noise(.06, 1500, 1.2); blip(180, .05, "square", .08); }
+    if (kind === "drop") { noise(.12, 600, 1.5); blip(120, .15, "sine", .3); noise(.08, 900, .8, .12); }
+    if (kind === "open") { noise(.05, 2200, .8); blip(900, .08, "triangle", .1, .03); }
+    if (kind === "shake") { for (let i = 0; i < 8; i++) noise(.06, 1200 + Math.random() * 800, 1, i * .07); }
+  } catch (e) {}
+}
+
+$("leave").onclick = () => {
+  hideShopUI();
+  say([{ who: "おばちゃん", t: S.retreats ? "また行くのかい。忙しいねえ。" : "はい、気をつけてね。店の前で騒ぐんじゃないよ。" }], startBattle);
+};
+function setLeaveLabel() { $("leave").textContent = S.retreats ? "マサルのところへ戻る" : "店を出る（マサルと勝負）"; }
+
+/* =========================================================
+   チャイム → 絵日記
+   ========================================================= */
+function checkChime() {
+  if (S.time < CHIME || S.chimed) return false;
+  S.chimed = true; hideShopUI(); $("bbtns").style.display = "none";
+  if (cars && !S.battle) S.battle = "draw";
+  bgm(null); playChime();
+  const c = $("chime"); c.style.display = "flex"; requestAnimationFrame(() => c.style.opacity = 1);
+  setTimeout(() => { c.style.opacity = 0; setTimeout(() => { c.style.display = "none"; showDiary(); }, 1500); }, 4500);
+  return true;
+}
+function playChime() {
+  // Astraに作ってもらったチャイム。鳴らせないときは、下の簡易チャイムで代用
+  if (BGM.on) {
+    const el = new Audio(MUSIC.chime); el.volume = 0.8;
+    el.play().then(() => {}).catch(() => synthChime());
+    return;
+  }
+}
+function synthChime() {
+  try {
+    const ac = new (window.AudioContext || window.webkitAudioContext)();
+    // 防災無線ふうの柔らかい鐘の音（メロディは後で差し替え）
+    const notes = [784, 659, 698, 523, 0, 523, 698, 784, 659];
+    notes.forEach((f, i) => {
+      if (!f) return;
+      const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * 0.45;
+      o.type = "sine"; o.frequency.value = f;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.25, t + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + 1.4);
+      o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 1.5);
+    });
+  } catch (e) {}
+}
+function showDiary() {
+  ["bg", "battle", "hud", "msg", "panel"].forEach(id => $(id).style.display = "none");
+  const now = new Date();
+  $("dDate").textContent = `昭和53年 ${now.getMonth() + 1}月${now.getDate()}日`;
+  $("dName").textContent = `なまえ　${S.name}`;
+  const L = [];
+  L.push("きょう、マサルが「今日のおれは負けねえ」と言って、消しゴム勝負をいどんできた。");
+  if (S.eaten.length) L.push(`駄菓子屋で${S.eaten.join("と")}を食べた。`);
+  if (S.bribe) L.push(`マサルが妙に強いので、${S.bribe}をあげてひみつを聞き出した。兄貴のまねで、ボールペンを改造していたのだ。ずるい。`);
+  else if (S.askedFree) L.push("マサルのペンはなにかおかしい。聞いても「ひみつー」としか言わない。");
+  if (S.retreats) L.push("勝負のとちゅうで、いったん店に逃げこんだ。");
+  if (S.gacha.length) L.push(`ガチャガチャを${S.gacha.length}回まわして、${S.gacha.map(c => c === "atari" ? "当たりの紙" : BALLS[c] ? BALLS[c].ja + "のスーパーボール" : CARS[c].short).join("と")}が出た。`);
+  if (S.gotGold) L.push("当たりの紙を、おばちゃんに金色のスーパーカー消しゴムと取りかえてもらった！ 金色のはカプセルには入っていなかった。マサルのうわさは半分ほんとだった。");
+  else if (S.atari) L.push("ガチャで当たりの紙が出たのに、取りかえてもらうのをわすれた。あした持っていこう。");
+  if (S.shook) L.push("ガチャを揺らしたら、おばちゃんにどなられた。揺らしても金色は出ない。");
+  if (S.sbBack) L.push(`縁台の下にスーパーボールを投げたら、台の裏ではねて手元に戻ってきた！（${S.sbBack}回）`);
+  if (S.sbBoom) L.push("ボールをこすって逆回転をかけると、はねたとたんにバックしてくる。ブーメランみたいだ。");
+  if (!S.sbBack && S.sbThrows) L.push(`縁台の下にスーパーボールを${S.sbThrows}回投げたけど、台の下をくぐって戻ってはこなかった。マサルの兄貴はどうやってるんだろう。`);
+  if (S.sbDrain) L.push("ボールを側溝に落として、手が泥だらけになった。");
+  if (S.sawWeight) L.push("マサルの消しゴムの底には、ホチキスの芯がうまっていた。" + (S.weighted.length ? "まねして、自分のにも埋めた。" : ""));
+  if (S.peeked) L.push("くじの根元をのぞいたら、おばちゃんにじろっと見られた。こわかった。");
+  if (S.kuji === "win") L.push("ひもくじで、げんこつみたいなイチゴ飴が当たった！");
+  else if (S.kuji === "lose") L.push("ひもくじはハズレだった。");
+  if (S.pen === "kaizo") L.push("ボールペンを改造した。ばねを2本つめたら、ノックがすごく固くなった。");
+  const B = {
+    win: "マサルとの消しゴム勝負に勝って、青いスーパーカーをもらった。",
+    lose: `マサルとの消しゴム勝負に負けて、${CARS[S.car].ja}をとられた。くやしい。`,
+    gekokujo: "ふつうのペンで、マサルの兄貴の改造ペンに勝った！" + (S.leaked ? "マサルはくやしまぎれに、ひみつをぜんぶしゃべった。" : "") + "マサルはしばらく口をきかなかった。青いスーパーカーをもらった。",
+    mself: "マサルが力みすぎて、自分で台から落ちた。「兄貴はもっとうまい」と言っていた。青いスーパーカーをもらった。",
+    selfout: "改造ボールペンが強すぎて、自分の消しゴムが台から落ちた。マサルは「それ兄貴も言ってた」と言った。先に言え。",
+    draw: "勝負のとちゅうでチャイムが鳴った。決着はあしたにもちこし。",
+  };
+  L.push(S.battle ? B[S.battle] : "マサルとの勝負はしなかった。");
+  if (S.battle) L.push("あしたはマサルとレースの約束をした。タイヤに何を塗るんだろう。");
+  L.push(`お金はのこり${S.money}円。` + (S.battle === "selfout" ? "あしたは力かげんを練習しよう。" : S.battle === "gekokujo" ? "あしたクラスのみんなに言いふらそう。" : S.battle === "lose" && S.pen !== "kaizo" ? (S.secret ? "あしたはボールペンを改造してから勝負だ。" : "マサルのペンのひみつ、あしたこそ聞き出してやる。") : S.battle === "lose" ? "あしたこそ取り返してやる。" : "あしたは何に使おうかな。"));
+  $("dText").innerHTML = L.join("<br>");
+  $("diary").style.display = "flex";
+}
+$("againBtn").onclick = () => location.reload();
+
+/* =========================================================
+   ミニゲーム：スーパーカー消しゴム
+   ========================================================= */
+const cv = $("cv"), ctx = cv.getContext("2d");
+const W = cv.width, H = cv.height;
+const DESK = { x: 176, y: 126, w: 928, h: 474 };   // shoubudai.jpg の天板の位置（1280×720基準）
+const boardImg = new Image(); boardImg.src = "../images/shoubudai.jpg";
+const R = 30, VMAX = 12, BOUNCE = 0.84;
+// マサルの腕前（シミュレーションで調整：ふつうのペンで勝率2割＝下剋上は1割強、改造で5割半ば・自爆あり）
+const MASARU = { tries: 6, err: 0.3, pow: 1.4, rikimi: 0.05 };    // 兄貴の改造ペン：よく飛ぶが雑
+// 消しゴムの性格（画面では説明しない。遊んで体で覚える）
+const CARS = {
+  red:    { ja: "赤いウェッジ",   short: "赤",   m: 1.0,  f: 0.965 },   // ふつう
+  yellow: { ja: "黄色いまるいの", short: "黄色", m: 1.2,  f: 0.961 },   // 重くて押されにくい、あまり飛ばない
+  green:  { ja: "緑の細長いの",   short: "緑",   m: 0.75, f: 0.971 },   // よく滑る、軽くて弾かれやすい（レース向き）
+  blue:   { ja: "青いの",         short: "青",   m: 1.0,  f: 0.965 },
+  gold:   { ja: "金色の",         short: "金色", m: 1.1,  f: 0.966 },   // 当たりの紙の景品。少しだけ何でもできる
+};
+const WEIGHT = 1.4;   // ホチキスの芯を埋めたときの重さ倍率（マサルの青は最初から入っている）
+function makeCar(col, who, x, y, ang) {
+  const c = CARS[col], wt = who === "him" || S.weighted.includes(col);
+  return { who, col, x, y, vx: 0, vy: 0, ang, sprite: col, out: false, scale: 1, m: c.m * (wt ? WEIGHT : 1), f: c.f };
+}
+let cars, turn, dragging, dragPos, anim, shots;
+
+let saved = null;
+function startBattle() {
+  bgm("shoubu");
+  $("bg").style.display = "none";
+  $("battle").style.display = "block";
+  const penName = { normal: "筆箱のボールペン", bought: "買ったボールペン", kaizo: "改造ボールペン" }[S.pen];
+  if (saved) {                     // 店から戻ってきた：台の上はそのまま
+    return chooseCar(() => {
+    const pos = saved[0];
+    cars = [makeCar(S.car, "me", pos.x, pos.y, pos.ang), saved[1]]; saved = null; turn = "me"; dragging = false;
+    say([
+      { who: "マサル", t: "おせえぞ！ 逃げたかと思ったぜ。" },
+      { t: `使うのは${penName}と、${CARS[S.car].ja}。` + (S.pen === "kaizo" ? "……今度はこっちも、バチンといくぞ。" : "") },
+    ], () => { setHint(); loop(); });
+    });
+  }
+  chooseCar(() => {
+  resetCars();
+  turn = "me"; dragging = false; shots = 0;
+  say([
+    { who: "マサル", t: "来たな。じゃあ店の前の台で勝負だ。台から落ちたほうが負けな。" },
+    { t: `使うのは${penName}。` + (S.pen === "kaizo" ? "ノックがおそろしく固い。" : "") },
+    { t: `自分の${CARS[S.car].short}の消しゴムを押したまま、弾きたい方向と逆に引いて、はなす。引くほど強く飛ぶ。` },
+    { t: "矢印の先が、だいたい消しゴムが止まるところ。" + (S.pen === "kaizo" ? "改造ペンは、矢印がぶるぶる震えている。" : "") },
+  ], () => { setHint(); loop(); });
+  });
+}
+function resetCars() {
+  cars = [makeCar(S.car, "me", DESK.x + 200, DESK.y + DESK.h - 130, -0.6), makeCar("blue", "him", DESK.x + DESK.w - 220, DESK.y + 140, 2.5)];
+}
+// 持っている消しゴムが2つ以上なら選ぶ
+function chooseCar(done) {
+  if (S.cars.length < 2) return done();
+  panel("どの消しゴムで勝負する？", "筆箱の中のスーパーカー消しゴム。", S.cars.map(col => ({
+    label: CARS[col].ja + (S.weighted.includes(col) ? "（芯入り）" : "") + (col === S.car ? "　←いま使ってる" : ""),
+    go: () => { S.car = col; done(); },
+  })));
+}
+function penPower() { return S.pen === "kaizo" ? 1.35 : S.pen === "bought" ? 1.05 : 0.95; }
+// ペンで弾いたときの初速（重い消しゴムほど少し出にくい）
+function launch(c, a, v) { v /= Math.pow(c.m, 0.25); c.vx = Math.cos(a) * v; c.vy = Math.sin(a) * v; }
+function setHint() {
+  $("bbtns").style.display = turn === "me" && shots > 0 ? "flex" : "none";
+  $("bhint").textContent = turn === "me"
+    ? `きみの番：${CARS[S.car].short}の消しゴムを押したまま引いて、はなす`
+    : "マサルの番……";
+}
+function toCanvas(e) {
+  const r = cv.getBoundingClientRect();
+  return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height };
+}
+cv.addEventListener("pointerdown", e => {
+  if (turn !== "me" || moving()) return;
+  const p = toCanvas(e), me = cars[0];
+  if (Math.hypot(p.x - me.x, p.y - me.y) < R * 2.2) { dragging = true; dragPos = p; cv.setPointerCapture(e.pointerId); }
+});
+cv.addEventListener("pointermove", e => { if (dragging) dragPos = toCanvas(e); });
+cv.addEventListener("pointerup", () => {
+  if (!dragging) return; dragging = false;
+  const me = cars[0], dx = me.x - dragPos.x, dy = me.y - dragPos.y, d = Math.hypot(dx, dy);
+  if (d < 12) return;
+  const pw = Math.min(d, 180) / 180;
+  // 改造ペンは手元がぶれる
+  const wob = S.pen === "kaizo" ? (Math.random() - 0.5) * 0.12 : 0;
+  const a = Math.atan2(dy, dx) + wob;
+  shoot(me, a, pw * VMAX * penPower());
+});
+function shoot(car, a, v) {
+  launch(car, a, v); car.ang = a; turn = "moving"; shots++;
+  $("bbtns").style.display = "none";
+  const bachin = car === cars[1] || S.pen === "kaizo";
+  $("bhint").textContent = bachin ? "バチン！！" : "カチッ！";
+  knockSound(bachin);
+}
+function knockSound(strong) {
+  try {
+    const ac = knockSound.ac || (knockSound.ac = new (window.AudioContext || window.webkitAudioContext)());
+    const len = strong ? 0.09 : 0.04, buf = ac.createBuffer(1, ac.sampleRate * len, ac.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, strong ? 2 : 4);
+    const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    f.type = "bandpass"; f.frequency.value = strong ? 900 : 2600; g.gain.value = strong ? 0.9 : 0.5;
+    src.buffer = buf; src.connect(f).connect(g).connect(ac.destination); src.start();
+  } catch (e) {}
+}
+function moving() { return cars.some(c => Math.hypot(c.vx, c.vy) > 0.05); }
+function onDesk(c) { return c.x > DESK.x && c.x < DESK.x + DESK.w && c.y > DESK.y && c.y < DESK.y + DESK.h; }
+
+let lastShooter = "me";
+function step() { phys(cars); }
+function phys(cars) {
+  cars.forEach(c => {
+    c.x += c.vx; c.y += c.vy; c.vx *= c.f; c.vy *= c.f;
+    if (Math.hypot(c.vx, c.vy) < 0.05) { c.vx = c.vy = 0; }
+    if (!c.out && !onDesk(c)) c.out = true;
+    if (c.out) { c.scale = Math.max(0.55, c.scale - 0.02); c.vx *= 0.9; c.vy *= 0.9; }
+  });
+  // 衝突（重さのちがう円として弾く）
+  const [a, b] = cars;
+  if (!a.out && !b.out) {
+    const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+    if (d < R * 2 && d > 0) {
+      const nx = dx / d, ny = dy / d, ov = R * 2 - d;
+      a.x -= nx * ov / 2; a.y -= ny * ov / 2; b.x += nx * ov / 2; b.y += ny * ov / 2;
+      const rel = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
+      if (rel > 0) {
+        const j = rel * (1 + BOUNCE) / (1 / a.m + 1 / b.m);
+        a.vx -= j / a.m * nx; a.vy -= j / a.m * ny; b.vx += j / b.m * nx; b.vy += j / b.m * ny;
+      }
+    }
+  }
+}
+function settle() {
+  const [me, him] = cars;
+  S.time += 5; hud();
+  let result = null;
+  if (me.out) result = (lastShooter === "me" && S.pen === "kaizo" && !him.out) ? "selfout" : "lose";
+  else if (him.out) result = lastShooter === "him" ? "mself" : S.pen !== "kaizo" ? "gekokujo" : "win";
+  if (me.out && him.out) return aiuchi();
+  if (result === "lose" && !S.secret && !S.practice) return practiceRound();
+  if (result) return endBattle(result);
+  if (S.time >= CHIME) return endBattle("draw");
+  turn = lastShooter === "me" ? "him" : "me";
+  if (turn === "me" && lastShooter === "him" && shots === 2) {   // マサルの1発目を見たあと
+    turn = "talk";
+    return say([
+      { t: "……なんだ今の。マサルの消しゴム、ありえないくらい飛んだぞ。" },
+      { t: "（勝負のとちゅうでも、マサルに話しかけたり、いったん店に戻ったりできる。）" },
+    ], () => { turn = "me"; setHint(); });
+  }
+  setHint();
+  if (turn === "him") setTimeout(masaruShot, 1100);
+}
+$("askBtn").onclick = () => {
+  $("bbtns").style.display = "none"; turn = "talk";
+  const back = () => { turn = "me"; setHint(); };
+  if (S.secret) return say([{ who: "マサル", t: "もう教えただろ。だれにも言うなよ。" }], back);
+  panel("マサルに聞く", "なんであんなに飛ぶんだ？", [
+    { label: "ただで聞く", go: () => { S.askedFree = true; say([
+        { t: "「なあマサル、なんでそんなに飛ぶんだよ」" },
+        { who: "マサル", t: "ひみつー。" },
+        { who: "マサル", t: "……まあ、なんかくれたら考えてやってもいいけどな。" },
+      ], back); } },
+    ...S.pocket.map((n, i) => ({ label: `${n}をあげて聞く`, go: () => {
+      S.pocket.splice(i, 1); S.bribe = n; S.secret = true;
+      say([
+        { t: `ポケットから${n}を出すと、マサルの目の色が変わった。` },
+        { who: "マサル", t: "……しょうがねえな。だれにも言うなよ。" },
+        { who: "マサル", t: "うちの兄貴がさ、ボールペンを短く切って、ばねを2本詰めるんだよ。そうするとノックがめちゃくちゃ強くなる。" },
+        { who: "マサル", t: "兄貴、それで中学で負けなしなんだぜ。これ、兄貴に作ってもらったやつ。" },
+        { who: "マサル", t: "あと消しゴムのほうにも、兄貴が何か……いや、なんでもねえ！" },
+        { t: "……ずるい。でも、ボールペンなら駄菓子屋の文房具のたなにあったはずだ。" },
+      ], back);
+    } })),
+    ...(S.pocket.length ? [] : [{ label: "（あげられる駄菓子を持っていない）", disabled: true }]),
+    { label: "やめておく", cancel: true, go: back },
+  ]);
+};
+$("lookBtn").onclick = () => {
+  $("bbtns").style.display = "none"; turn = "talk";
+  const first = !S.sawWeight; S.sawWeight = true;
+  say(first ? [
+    { t: "マサルの青い消しゴムを、じっと見る。……さっきぶつかったとき、こっちだけ跳ね返された気がする。" },
+    { t: "すきを見て、ひょいとつまみ上げた。……ずしっ。見た目より、重い。" },
+    { t: "裏返すと、底のところに銀色のものがキラッと光った。針……？ いや、ホチキスの芯だ。何本も埋めてある。" },
+    { who: "マサル", t: "あっ、さわんなよ！ 返せよ！" },
+  ] : [
+    { t: "マサルの青い消しゴムの底には、ホチキスの芯が何本も埋まっていた。" },
+    { who: "マサル", t: "じろじろ見んなよ。" },
+  ], () => { turn = "me"; setHint(); });
+};
+$("retreatBtn").onclick = () => {
+  bgm("mise");
+  $("bbtns").style.display = "none"; turn = "talk";
+  S.retreats++; saved = cars.map(c => ({ ...c, vx: 0, vy: 0 }));
+  say([{ who: "マサル", t: "あっ、逃げんのかよー！ 早く戻ってこいよ！" }], () => {
+    S.time += 5; hud();
+    $("battle").style.display = "none"; $("bg").style.display = "block";
+    say([{ who: "おばちゃん", face: "normal", t: "おや、{name}。また来たのかい。" }], shopIdle);
+  });
+};
+function edgeDist(c) { return Math.min(c.x - DESK.x, DESK.x + DESK.w - c.x, c.y - DESK.y, DESK.y + DESK.h - c.y); }
+// 盤面をコピーして1手だけ試す（マサルが「どこを狙えば落とせるか」を考えるのに使う）
+function trial(idx, a, v) {
+  const cs = cars.map(c => ({ ...c, vx: 0, vy: 0 }));
+  launch(cs[idx], a, v);
+  for (let k = 0; k < 2000; k++) { phys(cs); if (cs.every(c => !c.vx && !c.vy)) break; }
+  return cs;
+}
+let rikimi = false;
+function masaruShot() {
+  const [me, him] = cars;
+  const base = Math.atan2(me.y - him.y, me.x - him.x);
+  let best = null;
+  for (let i = 0; i < MASARU.tries; i++) {
+    const a = base + (Math.random() - 0.5) * 0.9, v = VMAX * MASARU.pow * (0.35 + Math.random() * 0.65);
+    const r = trial(1, a, v);
+    // 相手を落とせる手が最優先。自分が落ちる手は避ける。あとは相手を台の端へ寄せる
+    const sc = r[1].out ? -1000 : r[0].out ? 1000 : -edgeDist(r[0]) + 0.5 * edgeDist(r[1]);
+    if (!best || sc > best.sc) best = { a, v, sc };
+  }
+  let a = best.a + (Math.random() - 0.5) * MASARU.err;
+  let v = best.v * (1 + (Math.random() - 0.5) * 0.2);
+  rikimi = Math.random() < MASARU.rikimi;           // たまに力みすぎる
+  if (rikimi) { v = VMAX * MASARU.pow * 1.4; a += (Math.random() - 0.5) * 0.5; }
+  lastShooter = "him"; shoot(him, a, v);
+}
+function aiuchi() {
+  turn = "talk";
+  say([
+    { t: "ふたつの消しゴムが、そろって台の下に落ちた。" },
+    { who: "マサル", t: "あっ……相打ちだ！ いまのなし！ やり直し！" },
+  ], () => { resetCars(); turn = "me"; setHint(); });
+}
+function practiceRound() {
+  S.practice = true; turn = "talk";
+  say([
+    { who: "マサル", t: "へへーん、どうだ！" },
+    { who: "マサル", t: "……まあ、いまのは練習ってことにしといてやるよ。ほんとの勝負はここからな。" },
+    { t: "マサルはボールペンを、さっとポケットに隠した。……やっぱり、あのペンに何かある。" },
+  ], () => { resetCars(); turn = "me"; setHint(); });
+}
+function endBattle(r) {
+  if (r === "gekokujo" && !S.secret) S.leaked = true;
+  turn = "over"; S.battle = r; $("bbtns").style.display = "none";
+  const T = {
+    win: [{ who: "マサル", t: "あーっ！ おれの青いの！" }, { who: "マサル", t: "……ちぇっ。約束だからな。持ってけよ。" }],
+    lose: [{ who: "マサル", t: `よっしゃー！ ${CARS[S.car].ja}、もーらい！` }, { t: `${CARS[S.car].ja}は、マサルのポケットに消えた。` },
+      ...(S.pen !== "kaizo" ? [{ who: "マサル", t: S.secret ? "ふつうのペンで兄貴の改造に勝てるかよ！" : "おれのペンのひみつ？ 教えるわけねーじゃん！" }] : [])],
+    gekokujo: S.secret ? [
+      { who: "マサル", t: "うそだろ！？ 兄貴の改造ペンが、ふつうのペンに……！" },
+      { who: "マサル", t: "……兄貴には言うなよ。ぜったい言うなよ。" },
+      { t: "マサルは青いスーパーカーを、そっと差し出した。" },
+    ] : [
+      { who: "マサル", t: "うそだろ！？ 兄貴の改造ペンだぞ！？" },
+      { who: "マサル", t: "ばね2本も詰めてあんのに、なんでふつうのペンに負けんだよ！" },
+      { who: "マサル", t: "……あっ。" },
+      { t: "ひみつは、マサルが自分でぜんぶしゃべってしまった。" },
+      { who: "マサル", t: "……持ってけよ。あと、いまの聞かなかったことにしろよ。" },
+    ],
+    mself: [
+      { t: "マサルのノックが「バチン！」と鳴った。青い消しゴムは、こっちの横をかすめて台の外へ……。" },
+      { who: "マサル", t: "あっ！" },
+      { who: "マサル", t: "……い、いまのは手がすべったんだよ。兄貴はもっとうまいんだからな！" },
+      { who: "マサル", t: "……約束だからな。持ってけよ。" },
+    ],
+    selfout: [
+      { t: `カチッ！ ……ビュン。${CARS[S.car].ja}は、マサルの消しゴムの横をすり抜けて、台の向こうへ飛んでいった。` },
+      { who: "マサル", t: "あー、それ兄貴も言ってたわ。強すぎると自分が落ちるって。" },
+      { who: "マサル", t: "……いま思い出した。" },
+    ],
+    draw: [{ who: "マサル", t: "あっ、チャイム。……続きは明日な！ 逃げんなよ！" }],
+  };
+  const RACE = [
+    { who: "マサル", t: "そうだ、あしたはレースな！ 台の端から端まで、先に着いたほうが勝ち！" },
+    { who: "マサル", t: "レースはな、タイヤに何か塗るといいって兄貴が……あ、なんでもねえ！ じゃあな！" },
+  ];
+  say([...T[r], ...RACE], () => { S.time = Math.max(S.time, CHIME); hud(); checkChime(); });
+}
+
+const CAR_IMG = {};
+["red", "yellow", "green", "blue", "gold"].forEach(n => { const im = new Image(); im.src = `../images/car_${n}.png`; CAR_IMG[n] = im; });
+function drawCar(c) {
+  ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.ang); ctx.scale(c.scale, c.scale);
+  ctx.globalAlpha = c.out ? 0.6 : 1;
+  const im = CAR_IMG[c.sprite];
+  if (im && im.complete && im.naturalWidth) {
+    const w = 76, h = im.naturalHeight * w / im.naturalWidth;
+    ctx.fillStyle = "rgba(0,0,0,.28)"; ctx.beginPath(); ctx.ellipse(5, 7, w / 2, h / 2, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.drawImage(im, -w / 2, -h / 2, w, h);
+  } else {
+    ctx.fillStyle = { red: "#d8322a", yellow: "#e8c020", green: "#3a9a3a", blue: "#2a62d8", gold: "#d4a017" }[c.col]; roundRect(-34, -18, 68, 36, 12); ctx.fill();
+  }
+  ctx.restore();
+}
+function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
+function draw() {
+  if (boardImg.complete && boardImg.naturalWidth) {
+    ctx.drawImage(boardImg, 0, 0, W, H);
+  } else {
+    ctx.fillStyle = "#3a2e22"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#b5874f"; ctx.fillRect(DESK.x, DESK.y, DESK.w, DESK.h);
+  }
+  // 名札
+  ctx.font = "bold 26px 'Zen Maru Gothic', sans-serif"; ctx.textAlign = "center";
+  ctx.lineWidth = 6; ctx.strokeStyle = "rgba(0,0,0,.7)"; ctx.lineJoin = "round";
+  [[S.name, cars[0]], ["マサル", cars[1]]].forEach(([n, c]) => { if (c.out) return; ctx.strokeText(n, c.x, c.y + 58); ctx.fillStyle = "#fff"; ctx.fillText(n, c.x, c.y + 58); });
+  // 引っぱり矢印
+  if (dragging) {
+    const me = cars[0], dx = me.x - dragPos.x, dy = me.y - dragPos.y, d = Math.min(Math.hypot(dx, dy), 180), a = Math.atan2(dy, dx);
+    const kz = S.pen === "kaizo";
+    const ang = a + (kz ? Math.sin(performance.now() / 45) * 0.11 : 0);    // 改造ペンは矢印がぶるぶる震える
+    const len = d / 180 * VMAX * penPower() / Math.pow(me.m, 0.25) / (1 - me.f);   // ぶつからなければ止まるあたり
+    const ex = me.x + Math.cos(ang) * len, ey = me.y + Math.sin(ang) * len;
+    ctx.strokeStyle = kz ? "#ff5a3c" : "#ffe36b"; ctx.lineWidth = 8; ctx.setLineDash([16, 10]);
+    ctx.beginPath(); ctx.moveTo(me.x, me.y); ctx.lineTo(ex, ey); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = kz ? "#ff5a3c" : "#ffe36b";
+    ctx.beginPath(); ctx.arc(ex, ey, 10, 0, Math.PI * 2); ctx.fill();
+    // パワーゲージ
+    ctx.fillStyle = "rgba(0,0,0,.5)"; ctx.fillRect(40, H - 70, 300, 28);
+    ctx.fillStyle = S.pen === "kaizo" ? "#ff5a3c" : "#ffe36b"; ctx.fillRect(40, H - 70, 300 * d / 180, 28);
+    ctx.fillStyle = "#fff"; ctx.textAlign = "left"; ctx.font = "bold 22px sans-serif"; ctx.fillText("ちから", 40, H - 80);
+  } else if (turn === "me") {
+    const me = cars[0], t = performance.now() / 300;
+    ctx.strokeStyle = `rgba(255,230,120,${0.5 + 0.4 * Math.sin(t)})`; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(me.x, me.y, R * 1.9, 0, Math.PI * 2); ctx.stroke();
+  }
+  cars.forEach(drawCar);
+}
+function loop() {
+  cancelAnimationFrame(anim);
+  const tick = () => {
+    if ($("battle").style.display === "none") return;
+    if (turn === "moving") {
+      for (let i = 0; i < 2; i++) step();
+      if (!moving()) { turn = "settling"; setTimeout(settle, 400); }
+    }
+    draw(); anim = requestAnimationFrame(tick);
+  };
+  tick();
+}
+// 自分のショットで lastShooter を記録
+const _shoot = shoot;
+shoot = function (car, a, v) { if (car === cars[0]) lastShooter = "me"; _shoot(car, a, v); };
+</script>
+</body>
+</html>
