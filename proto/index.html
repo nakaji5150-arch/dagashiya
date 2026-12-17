@@ -439,7 +439,8 @@ const SAVE_KEY = "dagashiya_save_v1";
 // 次の日に持ち越すもの（それ以外は毎日リセット）
 const KEEP = ["name", "day", "bank", "lost", "lastBattle", "raceTold", "history", "lastDate",
   "cars", "car", "balls", "weighted", "staples", "pen", "secret", "sawWeight", "sbSpin", "sbBoom",
-  "atari", "gotGold", "pocket", "seenGacha", "seenBallGacha", "sbDemo"];
+  "atari", "gotGold", "pocket", "seenGacha", "seenBallGacha", "sbDemo", "todayStart"];
+let DREAM = false;   // 夢の中の放課後（遊び終えた日の2回目以降。記録に残らない）
 const DEV = /[?&]dev\b/.test(location.search);    // 開発用：URLの最後に ?dev をつけると出る
 function devOffset() { try { return +localStorage.getItem("dagashiya_devoffset") || 0; } catch (e) { return 0; } }
 function realToday() { const d = new Date(); d.setDate(d.getDate() + devOffset()); return d; }
@@ -458,8 +459,14 @@ function titleInit() {
     $("nameInput").style.display = "none"; $("resetBtn").style.display = "block";
     $("tWelcome").style.display = "block"; $("tWelcome").textContent = `おかえり、${SAVED.name}。`;
     if (SAVED.lastDate === ymd(TODAY)) {
-      $("startBtn").disabled = true; $("startBtn").textContent = "きょうの放課後は、もうおしまい";
-      $("tNote").textContent = `また明日。（ブタの貯金箱：${SAVED.bank || 0}円）`;
+      DREAM = !!SAVED.todayStart;
+      if (DREAM) {
+        $("startBtn").textContent = "夢の中の放課後へ";
+        $("tNote").textContent = `きょうの放課後はおしまい。夢の中なら何度でも遊べる（記録には残らない）。本番はまた明日。（ブタの貯金箱：${SAVED.bank || 0}円）`;
+      } else {
+        $("startBtn").disabled = true; $("startBtn").textContent = "きょうの放課後は、もうおしまい";
+        $("tNote").textContent = `また明日。（ブタの貯金箱：${SAVED.bank || 0}円）`;
+      }
     } else {
       $("startBtn").textContent = `${(SAVED.day || 0) + 1}日目の放課後へ`;
       $("tNote").textContent = kindNote + `（ブタの貯金箱：${SAVED.bank || 0}円）`;
@@ -480,6 +487,8 @@ titleInit();
 // その日の始まり（セーブを読みこんで、曜日に合わせる）
 function beginDay() {
   if (SAVED) Object.assign(S, JSON.parse(JSON.stringify(SAVED)));
+  if (DREAM) Object.assign(S, JSON.parse(JSON.stringify(SAVED.todayStart)));   // きょうの放課後の始まりに戻る
+  else { const o = {}; KEEP.forEach(k => { if (k !== "todayStart" && k !== "history") o[k] = JSON.parse(JSON.stringify(S[k] === undefined ? null : S[k])); }); S.todayStart = o; }
   S.day = (S.day || 0) + 1;
   START = KIND === "week" ? 15 * 60 : 14 * 60;
   S.time = START; S.money = 100;
@@ -493,6 +502,7 @@ function openingLines() {
     sat: [{ t: "土曜日は半ドン。4時間目がおわれば、もう放課後だ。" }, { t: "家で昼ごはんをかきこんで、100円玉を握りしめて飛び出した。" }],
     sun: [{ t: "日曜日。昼ごはんのあと、テレビもつまらないので外に出た。" }, { t: "ポケットの中で、今日の100円玉を握りしめる。足は自然と、学校の裏門のほうへ向かう。" }],
   }[KIND].slice();
+  if (DREAM) L.unshift({ t: "（これは夢の中の放課後。何をしても、あしたには残らない。）" });
   if (S.foundRed) L.push({ t: "筆箱をのぞいたら、消しゴムが1つもない。……と思ったら、底のほうから前に拾った赤いのが出てきた。" });
   if (S.day === 1) return L.concat([
     { who: "マサル", t: "おい、{name}！" },
@@ -1205,6 +1215,11 @@ function showDiary() {
   L.push(bl);
   if (S.battle && S.day === 1) L.push("あしたはマサルとレースの約束をした。タイヤに何を塗るんだろう。");
   L.push(`お金はのこり${S.money}円。` + (S.battle === "selfout" ? "あしたは力かげんを練習しよう。" : S.battle === "gekokujo" ? "あしたクラスのみんなに言いふらそう。" : S.battle === "lose" && S.pen !== "kaizo" ? (S.secret ? "あしたはボールペンを改造してから勝負だ。" : "マサルのペンのひみつ、あしたこそ聞き出してやる。") : S.battle === "lose" ? "あしたこそ取り返してやる。" : "あしたは何に使おうかな。"));
+  if (DREAM) {
+    L.unshift("（ゆめの中の日記。目がさめたら、ぜんぶ消えている。）");
+    $("dText").innerHTML = L.join("<br>"); $("againBtn").textContent = "夢からさめる";
+    $("diary").style.display = "flex"; return;
+  }
   // のこったお金はブタの貯金箱へ
   S.bank = (S.bank || 0) + S.money;
   if (S.money) L.push(`のこったお金は、ブタの貯金箱へ。チャリン。（貯金箱はぜんぶで${S.bank}円）`);
