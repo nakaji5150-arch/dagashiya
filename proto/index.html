@@ -135,6 +135,15 @@
   #rSay { min-height: 6vmin; font-size: 2.3vmin; line-height: 1.5; color: #fff4c2; }
   #rClose { position: absolute; right: -1.5vmin; top: -1.5vmin; width: 6vmin; height: 6vmin; border-radius: 50%; font-size: 3vmin; padding: 0; justify-content: center; align-items: center; z-index: 2; }
 
+  /* ---- おばちゃんの預かり帳 ---- */
+  #ledger { z-index: 38; display: none; align-items: flex-start; justify-content: flex-start; padding: 5% 0 0 6%; background: rgba(0,0,0,.35); }
+  #ledger .page { width: 46vmin; background: #f3ead2; color: #2b2b2b; font-family: "Klee One", serif; padding: 2.4vmin 3vmin 3vmin; border-radius: .6vmin;
+    box-shadow: 0 1.5vmin 3vmin rgba(0,0,0,.55); transform: rotate(-2deg);
+    background-image: repeating-linear-gradient(transparent 0, transparent 4.6vmin, #9bb7c9 4.6vmin, #9bb7c9 calc(4.6vmin + 1px)); }
+  #ledger .lt { font-size: 3vmin; font-weight: 600; text-align: center; height: 4.6vmin; line-height: 4.6vmin; border-bottom: 2px solid #c44; }
+  #ledger .lrow { display: flex; justify-content: space-between; height: 4.6vmin; line-height: 4.8vmin; font-size: 2.8vmin; padding: 0 1vmin; }
+  #ledger .lrow.me { color: #12358a; font-weight: 600; }
+  #ledger s { opacity: .45; }
   /* ---- message box ---- */
   #msg { position: absolute; left: 3%; right: 3%; bottom: 3%; min-height: 22%; display: none; z-index: 40;
     background: rgba(20, 14, 8, .88); border: .4vmin solid #d9b77a; border-radius: 2vmin;
@@ -291,6 +300,7 @@
       <div id="rCtl">
         <div class="rule">10円玉かメダルを1枚入れて、ボタンで賭けかたをえらぶ。当たりはメダルで出てくる。<br><b>赤・黒</b>：その色に止まればメダル2枚。<br><b>×2〜×20</b>：その数字に止まれば、その枚数。★は店の勝ち。<br>メダルはお金にはもどせない。</div>
         <div class="row2"><button class="btn big" id="rCoin10">10円玉を入れる</button><button class="btn big" id="rCoin">メダルを入れる</button></div>
+        <button class="btn" id="rBank" style="justify-content:center">おばちゃんに預けたメダルを出してもらう</button>
         <button class="btn" id="rPrize" style="justify-content:center">店の中で景品とこうかん</button>
         <div class="nums" id="rNums"></div>
         <button class="btn big" id="rStart">スタート！</button>
@@ -328,6 +338,7 @@
       <button id="sndBtn" title="音楽のオン・オフ">♪ 音あり</button></div>
   </div>
 
+  <div id="ledger" class="layer"></div>
   <div id="msg"><div class="who"></div><div class="body"></div><div class="next">▼ クリック</div></div>
   <div id="panel"><h2></h2><p></p><div class="opts"></div></div>
 
@@ -400,7 +411,9 @@ const S = {
   rou: { plays: 0, wins: 0, net: 0, bought: 0, stopped: false, gyakuToday: false },
   rouPos: Math.floor(Math.random() * 12),   // 機械のランプがいま止まっている場所（だれかが遊んだあと）
   // 10円ルーレット（ずっと持ち越すもの）
-  medals: 0,                 // 店のメダル（お金にはもどせない。景品と交換できる。毎日持ち越し）
+  medals: 0,                 // 手もとのメダル（その日のうちだけ。帰るときはおばちゃんに預ける）
+  azuke: 0,                  // おばちゃんの預かり帳にあるメダル（毎日持ち越し）
+  azukeLog: [],              // 預かり帳の自分の行の、消した跡（前の枚数）
   prizes: [],                // メダルで交換した景品
   rouPlays: 0,               // これまでに遊んだ回数
   rouHintTold: false,        // マサルから「向かい側を見ろ」を聞いた
@@ -495,8 +508,8 @@ const SAVE_KEY = "dagashiya_save_v1";
 // 次の日に持ち越すもの（それ以外は毎日リセット）
 const KEEP = ["name", "gender", "day", "bank", "lost", "lastBattle", "raceTold", "history", "lastDate",
   "cars", "car", "balls", "weighted", "staples", "pen", "secret", "sawWeight", "sbSpin", "sbBoom",
-  "atari", "gotGold", "pocket", "raceReady", "seenGacha", "seenBallGacha", "sbDemo", "todayStart",
-  "medals", "prizes", "sawGlue", "glue", "glued", "rouPlays", "rouHintTold", "rouPredHits", "rouSecret", "rouGyaku", "seenRou"];
+  "atari", "gotGold", "pocket", "raceReady", "seenGacha", "seenBallGacha", "sawLedger", "sbDemo", "todayStart",
+  "medals", "azuke", "azukeLog", "prizes", "sawGlue", "glue", "glued", "rouPlays", "rouHintTold", "rouPredHits", "rouSecret", "rouGyaku", "seenRou"];
 let DREAM = false;   // 夢の中の放課後（遊び終えた日の2回目以降。記録に残らない）
 const DEV = /[?&]dev\b/.test(location.search);    // 開発用：URLの最後に ?dev をつけると出る
 function devOffset() { try { return +localStorage.getItem("dagashiya_devoffset") || 0; } catch (e) { return 0; } }
@@ -555,6 +568,7 @@ function beginDay() {
   S.day = (S.day || 0) + 1;
   START = KIND === "week" ? 15 * 60 : 14 * 60;
   S.time = START; S.money = 100;
+  if (S.medals) { S.azuke = (S.azuke || 0) + S.medals; S.medals = 0; }   // 前の版のセーブ：手もとのメダルは預かり帳へ
   S.foundRed = false;
   if (!S.cars.length) { S.cars.push("red"); S.lost = S.lost.filter(c => c !== "red"); S.foundRed = true; }   // 消しゴムをぜんぶ取られていたら、筆箱の底から1つ出てくる
   if (!S.cars.includes(S.car)) S.car = S.cars[0];
@@ -603,7 +617,7 @@ function coins(yen) {
 }
 function fmt(t) { return `${Math.floor(t/60)}:${String(t%60).padStart(2,"0")}`; }
 function hud() {
-  $("money").innerHTML = coins(S.money) + `<span>のこり ${S.money}円</span>` + (S.medals ? `<span class="medal"><i></i>メダル ${S.medals}枚</span>` : "");
+  $("money").innerHTML = coins(S.money) + `<span>のこり ${S.money}円</span>` + (S.medals || S.azuke ? `<span class="medal"><i></i>メダル ${S.medals || 0}枚${S.azuke ? `<small style="opacity:.75;font-size:.8em">（あずけ ${S.azuke}枚）</small>` : ""}</span>` : "");
   $("time").textContent = fmt(Math.min(S.time, CHIME));
   $("skyfill").style.width = Math.min(100, (S.time - START) / (CHIME - START) * 100) + "%";
 }
@@ -679,7 +693,7 @@ const HOTS = [
   { id: "kuji",    label: "ひもくじ 20円", x: 53, y: 1,  w: 10, h: 28, top: true, go: () => openKuji() },
   { id: "pen",     label: "文房具のたな",   x: 75, y: 46, w: 21, h: 28, go: () => openPen() },
   // おばちゃんの後ろの棚：メダルを持っているときだけ光る
-  { id: "keihin",  label: "景品の棚（メダル）", x: 58, y: 33, w: 13, h: 15, go: () => openPrizes(), show: () => S.medals > 0 || (S.prizes || []).length },
+  { id: "keihin",  label: "景品の棚（メダル）", x: 58, y: 33, w: 13, h: 15, go: () => openPrizes(), show: () => S.medals > 0 || S.azuke > 0 || (S.prizes || []).length },
 ];
 function buildHots() {
   const box = $("hotspots"); box.innerHTML = "";
@@ -1272,18 +1286,21 @@ function openPrizes() {
   $("panel").classList.add("side");
   const has = id => (S.prizes || []).includes(id);
   const close = () => { $("panel").classList.remove("side"); };
-  panel(`景品とこうかん（メダル ${S.medals || 0}枚）`, "おばちゃんの後ろの棚。メダルと取りかえてもらえる。", [
+  const total = (S.medals || 0) + (S.azuke || 0);
+  panel(`景品とこうかん（メダル ${total}枚）`, S.azuke ? `手もと${S.medals || 0}枚＋預かり帳${S.azuke}枚。おばちゃんの後ろの棚の景品と取りかえてもらえる。` : "おばちゃんの後ろの棚。メダルと取りかえてもらえる。", [
     ...PRIZES.map(p => ({ label: p.n + (p.id === "gindama" && has("gindama") ? "（もってる）" : ""), cost: `メダル${p.m}枚`,
-      disabled: (S.medals || 0) < p.m || (p.id === "gindama" && has("gindama")),
+      disabled: total < p.m || (p.id === "gindama" && has("gindama")),
       go: () => {
         close();
-        S.medals -= p.m; S.prizes = (S.prizes || []).concat(p.id); (S.rou.got = S.rou.got || []).push(p.n); hud();
+        const fromHand = Math.min(S.medals || 0, p.m); S.medals -= fromHand; if (p.m > fromHand) azukeSet(S.azuke - (p.m - fromHand));
+        S.prizes = (S.prizes || []).concat(p.id); (S.rou.got = S.rou.got || []).push(p.n); hud();
         if (p.id === "ball") S.balls.push("clear");
         if (p.id === "kaiju" || p.id === "kinako") S.pocket.push(p.n);
         say([{ who: "おばちゃん", t: p.id === "gindama" ? "あらま、貯めたねえ。……人に向けて撃つんじゃないよ。約束だよ。" : "はいよ、メダル" + p.m + "枚ね。" }, { t: p.line }],
-          () => S.medals >= 3 ? openPrizes() : shopIdle());
+          () => (S.medals || 0) + (S.azuke || 0) >= 3 ? openPrizes() : shopIdle());
       } })),
-    { label: "おわる", cancel: true, go: () => { close(); say([{ who: "おばちゃん", t: (S.medals || 0) ? `メダルは${S.medals}枚、あずかっとくよ。また貯めといで。` : "またおいで。" }], shopIdle); } },
+    { label: "預かり帳を見せてもらう", go: () => { close(); showLedger([{ who: "おばちゃん", t: "見るだけだよ。ほかの子の名前、言いふらすんじゃないよ。" }], openPrizes); } },
+    { label: "おわる", cancel: true, go: () => { close(); say([{ who: "おばちゃん", t: (S.medals || 0) ? `手もとのメダル${S.medals}枚は、帰るときに預かり帳につけとくからね。` : "またおいで。" }], shopIdle); } },
   ]);
 }
 const RU = { stage: "coin", bet: null, lit: null, busy: false };
@@ -1344,6 +1361,9 @@ function rouRefresh() {
   const can = !RU.busy && !S.rou.stopped && S.time < CHIME;
   $("rCoin").disabled = !can || RU.stage !== "coin" || !(S.medals > 0);
   $("rCoin10").disabled = !can || RU.stage !== "coin" || S.money < 10;
+  $("rBank").style.display = S.azuke > 0 ? "flex" : "none";
+  $("rBank").textContent = `おばちゃんに預けたメダルを出してもらう（${S.azuke || 0}枚）`;
+  $("rBank").disabled = RU.busy || RU.stage !== "coin";
   $("rCoin").textContent = RU.stage === "coin" ? `メダルを入れる（${S.medals || 0}枚）` : RU.paid === "medal" ? "メダル、入ってます" : "メダルを入れる";
   $("rCoin10").textContent = RU.stage === "coin" ? "10円玉を入れる" : RU.paid === "yen" ? "10円玉、入ってます" : "10円玉を入れる";
   $("rPrize").disabled = RU.busy || RU.stage !== "coin";
@@ -1374,6 +1394,20 @@ $("toRou").onclick = () => {
   }
 };
 $("rClose").onclick = () => { if (RU.busy || RU.stage === "bet") return; $("rUI").style.display = "none"; gachaIdle(); };
+$("rBank").onclick = () => {
+  if (RU.busy || RU.stage !== "coin" || !(S.azuke > 0)) return;
+  $("rUI").style.display = "none"; $("gacha").style.display = "none"; $("bg").style.display = "block";
+  const n = S.azuke;
+  showLedger([
+    { who: "おばちゃん", face: "normal", t: "メダルかい。ちょっと待ってな。" },
+    { t: "おばちゃんはレジの横から、角のすり切れたノートを出して、指でなぞった。" },
+    { who: "おばちゃん", t: `……{name}、${n}枚ね。はい。` },
+  ], () => {
+    S.medals = (S.medals || 0) + n; azukeSet(0); hud();
+    $("bg").style.display = "none"; $("gacha").style.display = "block"; $("rUI").style.display = "flex";
+    rouSay(`おばちゃんから、メダルを${n}枚出してもらった。`); rouRefresh();
+  });
+};
 $("rCoin10").onclick = () => {
   if (RU.stage !== "coin" || S.money < 10 || S.rou.stopped) return;
   spend(10, 0); S.rou.bought++; RU.paid = "yen"; gachaSound("coin"); RU.stage = "bet"; RU.bet = null; rouDraw();
@@ -1460,6 +1494,32 @@ function rouResult(res, pred) {
   else done();
 }
 
+/* ---- おばちゃんのメダル預かり帳 ---- */
+function azukeSet(n) {
+  if (n !== S.azuke) { S.azukeLog = (S.azukeLog || []).concat(S.azuke || 0).filter(v => v > 0).slice(-3); S.azuke = Math.max(0, n); }
+}
+// ほかの子の行（手書き）。マサルは日によって少し増えたり減ったりする
+function ledgerRows() {
+  const d = S.day || 1, wob = (k, a) => Math.max(0, a + ((d * 7 + k * 13) % 9) - 4);
+  return [
+    { n: "まさる", v: wob(1, 12) },
+    { n: "まさる兄（中1）", v: 148, note: "←" },
+    { n: "けんじ（5年）", v: wob(2, 31) },
+    { n: "ようこ", v: wob(3, 6) },
+    { n: S.name, v: S.azuke || 0, me: true, old: S.azukeLog || [] },
+    { n: "のぶお", v: 0, gone: true },
+  ];
+}
+function showLedger(lines, done) {
+  const rows = ledgerRows().map(r => `<div class="lrow${r.me ? " me" : ""}"><span class="ln">${r.n}</span>`
+    + `<span class="lv">${(r.old || []).map(o => `<s>${o}</s> `).join("")}${r.gone ? "<s>3</s>" : r.v}まい</span></div>`).join("");
+  $("ledger").innerHTML = `<div class="page"><div class="lt">メダル　あずかり</div>${rows}</div>`;
+  $("ledger").style.display = "flex";
+  const first = !S.sawLedger; S.sawLedger = true;
+  const extra = first ? [{ t: "ノートには、知っている名前がずらり。……「まさる兄（中1）　148まい」。" }, { t: "マサルの兄貴は、本当にすごいのかもしれない。" }] : [];
+  say([...lines, ...extra], () => { $("ledger").style.display = "none"; done && done(); });
+}
+
 $("leave").onclick = () => {
   hideShopUI();
   const go = () => say([{ who: "おばちゃん", t: S.retreats ? "また行くのかい。忙しいねえ。" : "はい、気をつけてね。店の前で騒ぐんじゃないよ。" }], startBattle);
@@ -1540,7 +1600,8 @@ function showDiary() {
     if (r.gyakuToday) L.push("でも1回、向かい側から逆向きにかぞえたところに止まった。なんでだろう。");
   }
   if (S.rou.got && S.rou.got.length) L.push(`メダルを、${S.rou.got.join("と")}と取りかえてもらった。` + (S.rou.got.includes("銀玉鉄砲") ? "銀玉鉄砲！ あしたマサルに見せびらかそう。" : ""));
-  if (S.medals) L.push(`メダルはいま${S.medals}枚。` + (!(S.prizes || []).includes("gindama") ? `銀玉鉄砲まで、あと${Math.max(0, 40 - S.medals)}枚。` : ""));
+  { const tot = (S.medals || 0) + (S.azuke || 0);
+    if (tot && !(S.prizes || []).includes("gindama")) L.push(`銀玉鉄砲まで、あと${Math.max(0, 40 - tot)}枚。`); }
   if (S.raceFell) L.push(`レースで台から${S.raceFell}回落ちて、スタートからやり直しになった。`);
   if (S.pen === "kaizo") L.push("ボールペンを改造した。ばねを2本つめたら、ノックがすごく固くなった。");
   const B = {
@@ -1565,6 +1626,7 @@ function showDiary() {
   }
   // のこったお金はブタの貯金箱へ
   S.bank = (S.bank || 0) + S.money;
+  if (S.medals) { const m = S.medals; azukeSet((S.azuke || 0) + m); S.medals = 0; L.push(`手もとのメダル${m}枚は、おばちゃんの預かり帳へ。「${S.name}　${S.azuke}まい」と書いてもらった。`); }
   if (S.money) L.push(`のこったお金は、ブタの貯金箱へ。チャリン。（貯金箱はぜんぶで${S.bank}円）`);
   // セーブ：この日はおしまい
   S.lastDate = ymd(TODAY); S.lastBattle = S.battle;
