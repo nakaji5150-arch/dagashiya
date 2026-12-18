@@ -164,7 +164,10 @@
   #title h1 { font-family: "Klee One", serif; font-size: 7vmin; text-shadow: 0 .4vmin 0 rgba(0,0,0,.35); letter-spacing: .3vmin; }
   #title .sub { font-size: 2.6vmin; opacity: .9; }
   #title input { font: inherit; font-size: 3.4vmin; padding: 1.2vmin 2vmin; border-radius: 1.4vmin; border: .4vmin solid #8a5a2b;
-    width: 40vmin; text-align: center; color: #3a2510; }
+    width: 52vmin; text-align: center; color: #3a2510; }
+  #genderBox { display: flex; gap: 2vmin; }
+  #genderBox .btn { justify-content: center; min-width: 18vmin; font-size: 2.8vmin; opacity: .7; }
+  #genderBox .btn.gsel { opacity: 1; background: #ffd75e; box-shadow: 0 0 1.5vmin #ffd75e; }
   #title .note { font-size: 1.9vmin; opacity: .75; }
   #title .date { font-family: "Klee One", serif; font-size: 3.2vmin; background: #fffaf0; color: #3a2510; padding: .6vmin 2.4vmin; border-radius: 1vmin; box-shadow: 0 .4vmin 0 rgba(0,0,0,.3); }
   #title .welcome { font-size: 3vmin; font-weight: 700; }
@@ -242,6 +245,7 @@
     <h1>放課後、100円玉握りしめて。</h1>
     <div class="date" id="tDate"></div>
     <div class="welcome" id="tWelcome" style="display:none"></div>
+    <div id="genderBox"><button class="btn gsel" data-g="boy">男の子</button><button class="btn" data-g="girl">女の子</button></div>
     <input id="nameInput" maxlength="8" placeholder="きみの名前（例：ひろし）">
     <button class="btn big" id="startBtn">放課後をはじめる</button>
     <div class="note" id="tNote">試作版：毎日ひとつ、放課後がやってくる</div>
@@ -488,7 +492,7 @@ $("sndBtn").onclick = () => {
    ========================================================= */
 const SAVE_KEY = "dagashiya_save_v1";
 // 次の日に持ち越すもの（それ以外は毎日リセット）
-const KEEP = ["name", "day", "bank", "lost", "lastBattle", "raceTold", "history", "lastDate",
+const KEEP = ["name", "gender", "day", "bank", "lost", "lastBattle", "raceTold", "history", "lastDate",
   "cars", "car", "balls", "weighted", "staples", "pen", "secret", "sawWeight", "sbSpin", "sbBoom",
   "atari", "gotGold", "pocket", "raceReady", "seenGacha", "seenBallGacha", "sbDemo", "todayStart",
   "medals", "prizes", "sawGlue", "glue", "glued", "rouPlays", "rouHintTold", "rouPredHits", "rouSecret", "rouGyaku", "seenRou"];
@@ -508,7 +512,7 @@ function titleInit() {
   $("tDate").textContent = SH_LABEL;
   const kindNote = { week: "学校がおわったら、駄菓子屋へ。", sat: "土曜日は半ドン。昼ごはんのあとから遊べる。", sun: "日曜日。学校はお休み。" }[KIND];
   if (SAVED) {
-    $("nameInput").style.display = "none"; $("resetBtn").style.display = "block";
+    $("nameInput").style.display = "none"; $("genderBox").style.display = "none"; $("resetBtn").style.display = "block";
     $("tWelcome").style.display = "block"; $("tWelcome").textContent = `おかえり、${SAVED.name}。`;
     if (SAVED.lastDate === ymd(TODAY)) {
       DREAM = !!SAVED.todayStart;
@@ -534,6 +538,12 @@ $("resetBtn").onclick = () => {
 };
 $("devNext").onclick = () => { try { localStorage.setItem("dagashiya_devoffset", devOffset() + 1); } catch (e) {} location.reload(); };
 $("devReset").onclick = () => { try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem("dagashiya_devoffset"); } catch (e) {} location.reload(); };
+let GENDER = "boy";
+document.querySelectorAll("#genderBox .btn").forEach(b => b.onclick = () => {
+  GENDER = b.dataset.g;
+  document.querySelectorAll("#genderBox .btn").forEach(x => x.classList.toggle("gsel", x === b));
+  $("nameInput").placeholder = `きみの名前（例：${GENDER === "girl" ? "ゆみこ" : "ひろし"}）`;
+});
 titleInit();
 
 // その日の始まり（セーブを読みこんで、曜日に合わせる）
@@ -651,7 +661,9 @@ $("startBtn").onclick = () => {
       if (rf) Promise.resolve(rf.call(el)).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock("landscape").catch(() => {})).catch(() => {}); } catch (e) {}
   }
   beginDay();
-  if (!SAVED) S.name = ($("nameInput").value || "").trim() || "ひろし";
+  if (!SAVED) { S.gender = GENDER; S.name = ($("nameInput").value || "").trim() || (GENDER === "girl" ? "ゆみこ" : "ひろし"); }
+  if (!S.gender) S.gender = "boy";          // 性別をえらぶ前からのセーブは、男の子として続ける
+  boardImg.src = BOARD_SRC();
   $("title").style.display = "none";
   $("street").style.display = "block";
   $("hud").style.display = "flex"; hud();
@@ -1557,7 +1569,9 @@ $("againBtn").onclick = () => location.reload();
 const cv = $("cv"), ctx = cv.getContext("2d");
 const W = cv.width, H = cv.height;
 const DESK = { x: 176, y: 126, w: 928, h: 474 };   // shoubudai.jpg の天板の位置（1280×720基準）
-const boardImg = new Image(); boardImg.src = "../images/shoubudai.jpg";
+// 勝負台の横のランドセル：男の子は黒、女の子は赤（昭和53年はほぼこれが決まり）
+const BOARD_SRC = () => S.gender === "girl" ? "../images/shoubudai.jpg" : "../images/shoubudai_kuro.jpg";
+const boardImg = new Image(); boardImg.src = BOARD_SRC();
 const R = 30, VMAX = 12, BOUNCE = 0.84;
 // マサルの腕前（シミュレーションで調整：ふつうのペンで勝率2割＝下剋上は1割強、改造で5割半ば・自爆あり）
 const MASARU = { tries: 6, err: 0.3, pow: 1.4, rikimi: 0.05 };    // 兄貴の改造ペン：よく飛ぶが雑
