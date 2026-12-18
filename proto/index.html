@@ -1243,6 +1243,11 @@ function gachaSound(kind) {
     if (kind === "stop") { blip(880, .25, "triangle", .15); }
     if (kind === "win") { [1047, 1319, 1568, 2093].forEach((f, i) => blip(f, .18, "square", .09, i * .11));
       for (let i = 0; i < 5; i++) { blip(2400, .2, "sine", .1, .55 + i * .16); noise(.05, 4000, .35, .62 + i * .16); } }
+    if (kind === "dispense") {   // 払い出し：重い「ドッ」と、受け皿に落ちる「チャリン」
+      const o = ac.createOscillator(), g = ac.createGain(); o.type = "sine"; o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(55, t + .09);
+      g.gain.setValueAtTime(.55, t); g.gain.exponentialRampToValueAtTime(.001, t + .12); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .13);
+      noise(.05, 350, 1.4); noise(.03, 5200, .35, .11); blip(3300, .14, "sine", .07, .11); blip(4100, .1, "sine", .04, .13);
+    }
     if (kind === "lose") { blip(330, .2, "square", .07); blip(247, .35, "square", .07, .2); }
     if (kind === "shake") { for (let i = 0; i < 8; i++) noise(.06, 1200 + Math.random() * 800, 1, i * .07); }
   } catch (e) {}
@@ -1445,9 +1450,9 @@ function rouResult(res, pred) {
   if (RU.paid === "medal") S.rou.net -= 1; else S.rou.yen = (S.rou.yen || 0) + 10;
   const L = [];
   if (win) {
-    S.rou.wins++; S.rou.net += pay; S.medals = (S.medals || 0) + pay; hud(); gachaSound("win");
+    S.rou.wins++; S.rou.net += pay;          // メダルそのものは、このあと1枚ずつ払い出す
     if (pay >= 10) S.rou.big = Math.max(S.rou.big || 0, pay);
-    rouSay(`<b>${name(res.pos)}！ あたり！</b> ジャラジャラッとメダルが${pay}枚出てきた！（メダル ${S.medals}枚）`);
+    rouSay(`<b>${name(res.pos)}！ あたり！</b>`);
     // 決まりどおりの数字に賭けて当たった（2回めでクセに気づく）
     if (res.how === "fwd" && betOnPred) {
       S.rouPredHits = (S.rouPredHits || 0) + 1;
@@ -1482,16 +1487,31 @@ function rouResult(res, pred) {
     if (S.rou.stopped) rouSay("コンセントが抜かれた。ランプはもう光らない。");
     rouRefresh();
   };
-  if (L.length) {
-    RU.busy = true; rouRefresh();
-    // おばちゃんが出てくるときは、店先の絵をどけて顔を見せる
-    const face = L.some(l => l.who === "おばちゃん");
-    setTimeout(() => {
-      if (face) $("gacha").style.display = "none";
-      say(L, () => { setFace("normal"); $("gacha").style.display = "block"; done(); });
-    }, win ? 1100 : 400);
-  }
-  else done();
+  const after = () => {
+    if (L.length) {
+      RU.busy = true; rouRefresh();
+      // おばちゃんが出てくるときは、店先の絵をどけて顔を見せる
+      const face = L.some(l => l.who === "おばちゃん");
+      setTimeout(() => {
+        if (face) $("gacha").style.display = "none";
+        say(L, () => { setFace("normal"); $("gacha").style.display = "block"; done(); });
+      }, 400);
+    }
+    else done();
+  };
+  if (win) { RU.busy = true; rouRefresh(); setTimeout(() => rouPayout(pay, name(res.pos), after), 450); }
+  else after();
+}
+// メダルの払い出し：機械が1枚ずつ押し出すので「ドッ、チャリン」が枚数ぶん鳴る
+function rouPayout(n, label, done) {
+  let k = 0;
+  const one = () => {
+    k++; S.medals = (S.medals || 0) + 1; hud(); gachaSound("dispense");
+    rouSay(`<b>${label}！ あたり！</b> ドッ、ドッ……メダルが出てくる。<b>${k}</b>枚`);
+    if (k < n) return setTimeout(one, 260);
+    setTimeout(() => { rouSay(`<b>${label}！ あたり！</b> メダルが${n}枚出てきた！（メダル ${S.medals}枚）`); done(); }, 400);
+  };
+  one();
 }
 
 /* ---- おばちゃんのメダル預かり帳 ---- */
