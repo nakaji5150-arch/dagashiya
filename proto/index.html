@@ -279,7 +279,7 @@
     <button class="btn big" id="toRou">10円ルーレット</button>
     <div id="rUI">
       <button class="btn" id="rClose">×</button>
-      <svg id="rSvg" viewBox="0 0 600 640"></svg>
+      <svg id="rSvg" viewBox="0 0 645 1070"></svg>
       <div id="rCtl">
         <div class="rule">メダルを1枚入れて、ボタンで賭けかたをえらぶ。<br><b>赤・黒</b>：その色に止まればメダル2枚。<br><b>×4〜×20</b>：その数字に止まれば、その枚数。★は店の勝ち。<br>メダルは10円で1枚。お金にはもどせない。</div>
         <div class="row2"><button class="btn" id="rBuy">10円でメダル1枚</button><button class="btn" id="rPrize">景品とこうかん</button></div>
@@ -1266,34 +1266,38 @@ function rouNext(last) {
   if (r < 0.85) return { pos: p.bwd, how: "bwd" };
   return { pos: Math.floor(Math.random() * ROU_L), how: "rnd" };
 }
+// 機械の絵（images/roulette.jpg、645×1070）の上に、ランプの色・数字・光を重ねる
+const RM = { cx: 321, cy: 308, R: 218, btnY: 677, btnX: [109, 195, 279, 365, 450, 536], btn: 44 };
 function rouDraw() {
-  const cx = 300, cy = 300, R = 222;
-  const COL = { R: "#c8231b", B: "#1d1a1a", G: "#1f7a3a" };
+  const { cx, cy, R } = RM;
+  const COL = { R: "#d0261c", B: "#151313", G: "#1f8a42" };
   let h = `<defs>
     <radialGradient id="rLit" cx="40%" cy="35%"><stop offset="0" stop-color="#fffbe0"/><stop offset=".55" stop-color="#ffe14a"/><stop offset="1" stop-color="#f08a00"/></radialGradient>
-    <radialGradient id="rOff" cx="40%" cy="35%"><stop offset="0" stop-color="#f3ecd8"/><stop offset="1" stop-color="#bdb29a"/></radialGradient>
-    <linearGradient id="rBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f7fc4"/><stop offset="1" stop-color="#17508a"/></linearGradient>
-    <filter id="rGlow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8"/></filter></defs>
-    <rect x="10" y="10" width="580" height="620" rx="24" fill="url(#rBody)" stroke="#b9c0c6" stroke-width="10"/>
-    <rect x="32" y="32" width="536" height="536" rx="14" fill="#8fc3e8" stroke="#d7dde2" stroke-width="6"/>
-    <circle cx="${cx}" cy="${cy}" r="${R + 30}" fill="#f4ead0" stroke="#c9a24a" stroke-width="4"/>`;
-  // 色の扇形
+    <filter id="rGlow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="9"/></filter></defs>
+    <image href="../images/roulette.jpg" x="0" y="0" width="645" height="1070"/>`;
+  // ランプの内側に、赤・黒・★の帯と数字
+  const r0 = R - 74, r1 = R - 24;
+  const p = (r, a) => `${(cx + Math.cos(a) * r).toFixed(1)},${(cy + Math.sin(a) * r).toFixed(1)}`;
   for (let i = 0; i < ROU_L; i++) {
-    const a0 = (i * 360 / ROU_L - 90 - 7.5) * Math.PI / 180, a1 = a0 + 15 * Math.PI / 180, r0 = R - 34, r1 = R + 30;
-    const p = (r, a) => `${cx + Math.cos(a) * r},${cy + Math.sin(a) * r}`;
-    h += `<path d="M${p(r0, a0)} L${p(r1, a0)} A${r1},${r1} 0 0 1 ${p(r1, a1)} L${p(r0, a1)} A${r0},${r0} 0 0 0 ${p(r0, a0)} Z" fill="${COL[ROU_C[i]]}" stroke="#f4ead0" stroke-width="2"/>`;
+    const a0 = (i * 15 - 90 - 7.2) * Math.PI / 180, a1 = (i * 15 - 90 + 7.2) * Math.PI / 180, am = (i * 15 - 90) * Math.PI / 180;
+    h += `<path d="M${p(r0, a0)} L${p(r1, a0)} A${r1},${r1} 0 0 1 ${p(r1, a1)} L${p(r0, a1)} A${r0},${r0} 0 0 0 ${p(r0, a0)} Z" fill="${COL[ROU_C[i]]}" opacity=".9"/>`;
+    const tx = cx + Math.cos(am) * (r0 + r1) / 2, ty = cy + Math.sin(am) * (r0 + r1) / 2;
+    h += `<text x="${tx.toFixed(1)}" y="${(ty + 10).toFixed(1)}" text-anchor="middle" font-size="${ROU_N[i] >= 10 ? 24 : 30}" font-weight="700" fill="${ROU_N[i] >= 10 ? "#ffe14a" : "#fff"}">${ROU_N[i] || "★"}</text>`;
   }
-  h += `<circle cx="${cx}" cy="${cy}" r="${R - 34}" fill="#2a6fb0" stroke="#0e2f5c" stroke-width="6"/>
-    <text x="${cx}" y="${cy - 14}" text-anchor="middle" font-size="40" font-weight="700" fill="#fff4c2" font-family="Klee One, serif">ルーレット</text>
-    <text x="${cx}" y="${cy + 34}" text-anchor="middle" font-size="24" font-weight="700" fill="#fff4c2">メダル1枚</text>`;
-  for (let i = 0; i < ROU_L; i++) {
-    const a = (i * 360 / ROU_L - 90) * Math.PI / 180, x = cx + Math.cos(a) * R, y = cy + Math.sin(a) * R, on = RU.lit === i;
-    if (on) h += `<circle cx="${x}" cy="${y}" r="34" fill="#ffd84a" opacity=".85" filter="url(#rGlow)"/>`;
-    const lbl = ROU_N[i] ? ROU_N[i] : "★";
-    h += `<circle cx="${x}" cy="${y}" r="22" fill="url(#${on ? "rLit" : "rOff"})" stroke="${on ? "#fff" : "#6b5a3a"}" stroke-width="3"/>
-          <text x="${x}" y="${y + 8}" text-anchor="middle" font-size="${ROU_N[i] >= 10 ? 20 : 24}" font-weight="700" fill="${on ? "#5a1a00" : ROU_C[i] === "R" ? "#b01e16" : ROU_C[i] === "G" ? "#1f7a3a" : "#222"}">${lbl}</text>`;
+  h += `<circle cx="${cx}" cy="${cy}" r="${r0}" fill="#2b77b8" opacity=".55"/>
+    <text x="${cx}" y="${cy - 6}" text-anchor="middle" font-size="40" font-weight="700" fill="#fff4c2" font-family="Klee One, serif" opacity=".9">ルーレット</text>
+    <text x="${cx}" y="${cy + 36}" text-anchor="middle" font-size="24" font-weight="700" fill="#fff4c2" opacity=".9">赤・黒 ×2</text>`;
+  // 光っているランプ
+  if (RU.lit != null) {
+    const a = (RU.lit * 15 - 90) * Math.PI / 180, x = cx + Math.cos(a) * R, y = cy + Math.sin(a) * R;
+    h += `<circle cx="${x}" cy="${y}" r="30" fill="#ffd84a" opacity=".9" filter="url(#rGlow)"/><circle cx="${x}" cy="${y}" r="17" fill="url(#rLit)"/>`;
   }
-  h += `<text x="${cx}" y="610" text-anchor="middle" font-size="22" font-weight="700" fill="#fff4c2">赤・黒 ×2　　数字 ＝ その倍率</text>`;
+  // 押しボタンの表示（選んでいるボタンは光る）
+  ROU_BETS.forEach((b, i) => {
+    const x = RM.btnX[i], y = RM.btnY, on = RU.bet === b.id;
+    if (on) h += `<rect x="${x - 26}" y="${y - 26}" width="52" height="52" rx="6" fill="#ffd84a" opacity=".85" filter="url(#rGlow)"/>`;
+    h += `<text x="${x}" y="${y + 9}" text-anchor="middle" font-size="${b.label.length > 2 ? 18 : 24}" font-weight="700" fill="${b.id === "R" ? "#c8231b" : "#222"}">${b.label}</text>`;
+  });
   $("rSvg").innerHTML = h;
 }
 function rouSay(t) { $("rSay").innerHTML = t.replaceAll("{name}", S.name); }
@@ -1308,7 +1312,7 @@ function rouRefresh() {
   $("rClose").style.display = RU.busy || RU.stage === "bet" ? "none" : "flex";
 }
 $("rNums").innerHTML = ROU_BETS.map(b => `<button class="btn${b.id === "R" ? " red" : b.id === "B" ? " black" : ""}">${b.label}</button>`).join("");
-[...$("rNums").children].forEach((b, i) => b.onclick = () => { RU.bet = ROU_BETS[i].id; rouRefresh(); });
+[...$("rNums").children].forEach((b, i) => b.onclick = () => { RU.bet = ROU_BETS[i].id; rouRefresh(); rouDraw(); });
 $("toRou").onclick = () => {
   gachaHideIdle(); setFace("normal");
   RU.stage = "coin"; RU.bet = null; RU.lit = S.rouPos; RU.busy = false;
@@ -1336,7 +1340,7 @@ $("rBuy").onclick = () => {
 $("rPrize").onclick = () => { if (!RU.busy && RU.stage === "coin") openPrizes(); };
 $("rCoin").onclick = () => {
   if (RU.stage !== "coin" || !(S.medals > 0) || S.rou.stopped) return;
-  S.medals--; hud(); gachaSound("coin"); RU.stage = "bet"; RU.bet = null;
+  S.medals--; hud(); gachaSound("coin"); RU.stage = "bet"; RU.bet = null; rouDraw();
   rouSay("カシャン。どの数字に賭ける？"); rouRefresh();
 };
 $("rStart").onclick = () => {
@@ -1392,7 +1396,7 @@ function rouResult(res, pred) {
     L.push({ who: "おばちゃん", t: "ほらほら、メダルばっかり買ってると、駄菓子買うお金がなくなっちゃうよ。" });
   }
   const done = () => {
-    RU.busy = false; RU.stage = "coin"; RU.bet = null;
+    RU.busy = false; RU.stage = "coin"; RU.bet = null; rouDraw();
     if (S.time >= CHIME) { $("rUI").style.display = "none"; return gachaIdle(); }
     if (S.rou.stopped) rouSay("コンセントが抜かれた。ランプはもう光らない。");
     rouRefresh();
