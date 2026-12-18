@@ -112,6 +112,22 @@
     padding: 2vmin 5vmin; white-space: nowrap; border: .5vmin dashed #c0281d; transform: rotate(-4deg); box-shadow: 0 1vmin 2vmin rgba(0,0,0,.5); }
   #gClose { position: absolute; right: -2vmin; top: -2vmin; width: 6vmin; height: 6vmin; border-radius: 50%; font-size: 3vmin; padding: 0; justify-content: center; align-items: center; }
 
+  /* ---- 10円ルーレット ---- */
+  #toRou { position: absolute; left: 2%; bottom: 14%; display: none; }
+  #rUI { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 128vmin; height: 88vmin; display: none; z-index: 25;
+    gap: 2vmin; align-items: stretch; }
+  #rSvg { height: 100%; flex: none; filter: drop-shadow(0 2vmin 3vmin rgba(0,0,0,.6)); }
+  #rCtl { flex: 1; display: flex; flex-direction: column; gap: 1.4vmin; justify-content: center;
+    background: rgba(30,18,8,.9); border: .5vmin solid #d9b77a; border-radius: 2vmin; padding: 2.4vmin; }
+  #rCtl .rule { font-size: 2.2vmin; line-height: 1.5; color: #ffe9a8; }
+  #rCtl .nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1vmin; }
+  #rCtl .nums .btn { justify-content: center; font-size: 3.6vmin; padding: 1vmin; }
+  #rCtl .nums .btn.sel:disabled { opacity: 1; }
+  #rCtl .nums .btn.sel { background: #ffd75e; border-color: #c0281d; box-shadow: 0 0 1.5vmin #ffd75e; }
+  #rCtl .btn.big { font-size: 2.8vmin; }
+  #rSay { min-height: 6vmin; font-size: 2.3vmin; line-height: 1.5; color: #fff4c2; }
+  #rClose { position: absolute; right: -1.5vmin; top: -1.5vmin; width: 6vmin; height: 6vmin; border-radius: 50%; font-size: 3vmin; padding: 0; justify-content: center; align-items: center; z-index: 2; }
+
   /* ---- message box ---- */
   #msg { position: absolute; left: 3%; right: 3%; bottom: 3%; min-height: 22%; display: none; z-index: 40;
     background: rgba(20, 14, 8, .88); border: .4vmin solid #d9b77a; border-radius: 2vmin;
@@ -256,6 +272,18 @@
     <button class="btn" id="gShake">機械を揺らしてみる</button>
     <button class="btn big" id="gBack">店にもどる</button>
     <button class="btn big" id="toSB">縁台の下でスーパーボール</button>
+    <button class="btn big" id="toRou">10円ルーレット</button>
+    <div id="rUI">
+      <button class="btn" id="rClose">×</button>
+      <svg id="rSvg" viewBox="0 0 600 640"></svg>
+      <div id="rCtl">
+        <div class="rule">10円玉を入れて、数字を1つえらぶ。<br>止まったランプの数字が同じなら<b>10円玉が5枚</b>出てくる。</div>
+        <button class="btn big" id="rCoin">10円玉を入れる</button>
+        <div class="nums" id="rNums"></div>
+        <button class="btn big" id="rStart">スタート！</button>
+        <div id="rSay"></div>
+      </div>
+    </div>
     <div id="gUI">
       <button class="btn" id="gClose">×</button>
       <div class="card" id="gCard"></div>
@@ -351,6 +379,15 @@ const S = {
   peeked: false,             // くじをのぞいてバレた
   pen: "normal",             // normal | bought | kaizo
   battle: null,              // 'win' | 'lose' | 'selfout' | 'draw'
+  // 10円ルーレット（その日のぶん）
+  rou: { plays: 0, wins: 0, net: 0, stopped: false, gyakuToday: false },
+  rouPos: Math.floor(Math.random() * 12),   // 機械のランプがいま止まっている場所（だれかが遊んだあと）
+  // 10円ルーレット（ずっと持ち越すもの）
+  rouPlays: 0,               // これまでに遊んだ回数
+  rouHintTold: false,        // マサルから「向かい側を見ろ」を聞いた
+  rouPredHits: 0,            // 決まりどおりの数字に賭けて当たった回数
+  rouSecret: false,          // クセに気づいた
+  rouGyaku: false,           // 逆回りを見た
 };
 const $ = id => document.getElementById(id);
 // 見えている画面の大きさに合わせる（iPhoneのSafariで下が切れないように）
@@ -439,7 +476,8 @@ const SAVE_KEY = "dagashiya_save_v1";
 // 次の日に持ち越すもの（それ以外は毎日リセット）
 const KEEP = ["name", "day", "bank", "lost", "lastBattle", "raceTold", "history", "lastDate",
   "cars", "car", "balls", "weighted", "staples", "pen", "secret", "sawWeight", "sbSpin", "sbBoom",
-  "atari", "gotGold", "pocket", "seenGacha", "seenBallGacha", "sbDemo", "todayStart"];
+  "atari", "gotGold", "pocket", "seenGacha", "seenBallGacha", "sbDemo", "todayStart",
+  "rouPlays", "rouHintTold", "rouPredHits", "rouSecret", "rouGyaku", "seenRou"];
 let DREAM = false;   // 夢の中の放課後（遊び終えた日の2回目以降。記録に残らない）
 const DEV = /[?&]dev\b/.test(location.search);    // 開発用：URLの最後に ?dev をつけると出る
 function devOffset() { try { return +localStorage.getItem("dagashiya_devoffset") || 0; } catch (e) { return 0; } }
@@ -519,6 +557,11 @@ function openingLines() {
   if (!S.raceTold) {
     S.raceTold = true;
     L.push({ t: "「なあ、レースは？」" }, { who: "マサル", t: "……レースはな、兄貴がタイヤの準備中なんだよ。そのうちな！" });
+  }
+  if ((S.rouPlays || 0) >= 3 && !S.rouHintTold && !S.rouSecret) {
+    S.rouHintTold = true;
+    L.push({ who: "マサル", t: "そうだ、{name}、10円ルーレットやってるだろ。兄貴がさ、あれは「止まったとこの向かい側を見ろ」って言うんだよ。" },
+           { who: "マサル", t: "……意味？ 知らねえ。兄貴、そこから先は教えてくんねえんだもん。" });
   }
   L.push({ t: "マサルは手をふって、走っていった。" });
   return L;
@@ -745,9 +788,10 @@ function gachaIdle() {
   Object.entries(GACHA_SIDE).forEach(([id, r]) => Object.assign($(id).style, { left: r.x + "%", top: r.y + "%", width: r.w + "%", height: r.h + "%", display: "block" }));
   $("gBack").style.display = "flex"; $("gShake").style.display = S.shook ? "none" : "flex";
   $("toSB").style.display = S.balls.length ? "flex" : "none";
-  $("gUI").style.display = "none";
+  $("toRou").style.display = "flex";
+  $("gUI").style.display = "none"; $("rUI").style.display = "none";
 }
-function gachaHideIdle() { ["gHot", "gHotL", "gHotR", "gBack", "gShake", "toSB"].forEach(id => $(id).style.display = "none"); }
+function gachaHideIdle() { ["gHot", "gHotL", "gHotR", "gBack", "gShake", "toSB", "toRou"].forEach(id => $(id).style.display = "none"); }
 $("gBack").onclick = () => {
   $("gacha").style.display = "none";
   if (S.atari && !S.gotGold) return exchangeAtari();
@@ -1133,8 +1177,152 @@ function gachaSound(kind) {
     if (kind === "click") { noise(.06, 1500, 1.2); blip(180, .05, "square", .08); }
     if (kind === "drop") { noise(.12, 600, 1.5); blip(120, .15, "sine", .3); noise(.08, 900, .8, .12); }
     if (kind === "open") { noise(.05, 2200, .8); blip(900, .08, "triangle", .1, .03); }
+    if (kind === "tick") { blip(1500, .035, "square", .06); }
+    if (kind === "stop") { blip(880, .25, "triangle", .15); }
+    if (kind === "win") { [1047, 1319, 1568, 2093].forEach((f, i) => blip(f, .18, "square", .09, i * .11));
+      for (let i = 0; i < 5; i++) { blip(2400, .2, "sine", .1, .55 + i * .16); noise(.05, 4000, .35, .62 + i * .16); } }
+    if (kind === "lose") { blip(330, .2, "square", .07); blip(247, .35, "square", .07, .2); }
     if (kind === "shake") { for (let i = 0; i < 8; i++) noise(.06, 1200 + Math.random() * 800, 1, i * .07); }
   } catch (e) {}
+}
+
+/* =========================================================
+   10円ルーレット（店先）
+   ランプは12個、時計回り。数字は1〜6が2つずつ。
+   クセ（子どもたちのウワサ）：
+   ・7割　：止まったランプの「向かい側」の数字の分だけ、向かい側から時計回りに進んだところに止まる
+   ・1割半：向かい側から「逆向き」に同じ数だけ進んだところに止まる（なぜかは誰も知らない）
+   ・のこり：でたらめ
+   ========================================================= */
+const ROU_N = [3, 1, 5, 2, 6, 4, 1, 3, 2, 5, 4, 6];
+const ROU_PAY = 50, ROU_WIN_LIMIT = 3;
+const RU = { stage: "coin", bet: null, lit: null, busy: false };
+function rouPredict(last) { const o = (last + 6) % 12, n = ROU_N[o]; return { o, fwd: (o + n) % 12, bwd: (o - n + 12) % 12 }; }
+function rouNext(last) {
+  const p = rouPredict(last), r = Math.random();
+  if (r < 0.70) return { pos: p.fwd, how: "fwd" };
+  if (r < 0.85) return { pos: p.bwd, how: "bwd" };
+  return { pos: Math.floor(Math.random() * 12), how: "rnd" };
+}
+function rouDraw() {
+  const cx = 300, cy = 300, R = 205;
+  let h = `<defs>
+    <radialGradient id="rLit" cx="40%" cy="35%"><stop offset="0" stop-color="#fffbe0"/><stop offset=".55" stop-color="#ffe14a"/><stop offset="1" stop-color="#f08a00"/></radialGradient>
+    <radialGradient id="rOff" cx="40%" cy="35%"><stop offset="0" stop-color="#8a3a2a"/><stop offset="1" stop-color="#3a0f0a"/></radialGradient>
+    <linearGradient id="rBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d8342a"/><stop offset="1" stop-color="#8e1a14"/></linearGradient>
+    <filter id="rGlow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter></defs>
+    <rect x="10" y="10" width="580" height="620" rx="40" fill="url(#rBody)" stroke="#5a0d08" stroke-width="10"/>
+    <rect x="30" y="30" width="540" height="540" rx="28" fill="#f4ead0" stroke="#b8861b" stroke-width="6"/>
+    <circle cx="${cx}" cy="${cy}" r="${R + 48}" fill="none" stroke="#c9a24a" stroke-width="4" stroke-dasharray="6 10"/>
+    <circle cx="${cx}" cy="${cy}" r="112" fill="#1e5aa8" stroke="#0e2f5c" stroke-width="8"/>
+    <text x="${cx}" y="${cy - 18}" text-anchor="middle" font-size="44" font-weight="700" fill="#fff4c2" font-family="Klee One, serif">10円</text>
+    <text x="${cx}" y="${cy + 34}" text-anchor="middle" font-size="34" font-weight="700" fill="#fff4c2" font-family="Klee One, serif">ルーレット</text>
+    <text x="${cx}" y="606" text-anchor="middle" font-size="24" font-weight="700" fill="#ffe9a8">あたり　10円玉 5枚</text>`;
+  for (let i = 0; i < 12; i++) {
+    const a = (i * 30 - 90) * Math.PI / 180, x = cx + Math.cos(a) * R, y = cy + Math.sin(a) * R, on = RU.lit === i;
+    if (on) h += `<circle cx="${x}" cy="${y}" r="52" fill="#ffd84a" opacity=".75" filter="url(#rGlow)"/>`;
+    h += `<circle cx="${x}" cy="${y}" r="40" fill="url(#${on ? "rLit" : "rOff"})" stroke="${on ? "#fff" : "#2a0805"}" stroke-width="5"/>
+          <text x="${x}" y="${y + 15}" text-anchor="middle" font-size="44" font-weight="700" fill="${on ? "#5a1a00" : "#f1c9a0"}">${ROU_N[i]}</text>`;
+  }
+  $("rSvg").innerHTML = h;
+}
+function rouSay(t) { $("rSay").innerHTML = t.replaceAll("{name}", S.name); }
+function rouRefresh() {
+  const can = !RU.busy && !S.rou.stopped && S.time < CHIME;
+  $("rCoin").disabled = !can || RU.stage !== "coin" || S.money < 10;
+  $("rCoin").textContent = RU.stage === "coin" ? "10円玉を入れる" : "10円玉、入ってます";
+  [...$("rNums").children].forEach((b, i) => { b.disabled = !can || RU.stage !== "bet"; b.classList.toggle("sel", RU.bet === i + 1); });
+  $("rStart").disabled = !can || RU.stage !== "bet" || !RU.bet;
+  $("rClose").style.display = RU.busy || RU.stage === "bet" ? "none" : "flex";
+}
+$("rNums").innerHTML = [1, 2, 3, 4, 5, 6].map(n => `<button class="btn" data-n="${n}">${n}</button>`).join("");
+[...$("rNums").children].forEach(b => b.onclick = () => { RU.bet = +b.dataset.n; rouRefresh(); });
+$("toRou").onclick = () => {
+  gachaHideIdle(); setFace("normal");
+  RU.stage = "coin"; RU.bet = null; RU.lit = S.rouPos; RU.busy = false;
+  rouDraw(); $("rUI").style.display = "flex";
+  rouSay(S.rou.stopped ? "おばちゃんに止められている。今日はもうできない。"
+    : S.money < 10 ? "10円玉がない……。見てるだけ。" : "ランプがひとつ、ぼんやり光ったままだ。さっきだれかがやったらしい。");
+  rouRefresh();
+  if (!S.seenRou) {
+    S.seenRou = true;
+    say([
+      { t: "ガチャガチャの横に、赤い箱みたいな機械がある。10円ルーレットだ。" },
+      { t: "まわりに12個のランプ。10円入れて数字をえらぶと、ランプがくるくる回って、どれかで止まる。" },
+      { t: "……そういえばマサルが言ってた。兄貴はこのルーレットで、負けたことがないんだって。" },
+    ]);
+  }
+};
+$("rClose").onclick = () => { if (RU.busy || RU.stage === "bet") return; $("rUI").style.display = "none"; gachaIdle(); };
+$("rCoin").onclick = () => {
+  if (RU.stage !== "coin" || S.money < 10 || S.rou.stopped) return;
+  spend(10, 0); gachaSound("coin"); RU.stage = "bet"; RU.bet = null;
+  rouSay("チャリン。どの数字に賭ける？"); rouRefresh();
+};
+$("rStart").onclick = () => {
+  if (RU.stage !== "bet" || !RU.bet || RU.busy) return;
+  RU.busy = true; RU.stage = "spin"; spend(0, 5); rouRefresh(); rouSay("ジリリリリ……！");
+  const from = S.rouPos, pred = rouPredict(from), res = rouNext(from);
+  const steps = 24 + ((res.pos - from + 12) % 12) + (Math.random() < .5 ? 12 : 0);
+  let k = 0;
+  const tick = () => {
+    k++; RU.lit = (from + k) % 12; rouDraw(); gachaSound("tick");
+    if (k < steps) { const f = k / steps; return setTimeout(tick, 45 + Math.pow(f, 3) * 420); }
+    gachaSound("stop"); setTimeout(() => rouResult(res, pred), 500);
+  };
+  setTimeout(tick, 200);
+};
+function rouResult(res, pred) {
+  S.rouPos = res.pos; S.rouPlays = (S.rouPlays || 0) + 1; S.rou.plays++;
+  const num = ROU_N[res.pos], win = num === RU.bet, predNum = ROU_N[pred.fwd];
+  S.rou.net -= 10;
+  const L = [];
+  if (win) {
+    S.rou.wins++; S.rou.net += ROU_PAY; spend(-ROU_PAY, 0); gachaSound("win");
+    rouSay(`<b>${num}！ あたり！</b> ジャラジャラッと10円玉が5枚出てきた！`);
+    // 決まりどおりの数字に賭けて当たった（2回めでクセに気づく）
+    if (res.how === "fwd" && RU.bet === predNum) {
+      S.rouPredHits = (S.rouPredHits || 0) + 1;
+      if (S.rouPredHits >= 2 && !S.rouSecret) {
+        S.rouSecret = true; S.rou.secretToday = true;
+        L.push({ t: "……やっぱりだ。" },
+               { t: "止まったランプの、ちょうど向かい側。そこに書いてある数字の分だけ、時計回りに進んだところに、つぎは止まる。" },
+               { t: "マサルの兄貴が負けないわけだ。これがルーレットのクセなんだ！" });
+      }
+    }
+  } else {
+    gachaSound("lose");
+    rouSay(`${num}。……ハズレ。`);
+    if (res.how === "bwd" && RU.bet === predNum && S.rouSecret) {
+      S.rouGyaku = true; S.rou.gyakuToday = true;
+      L.push({ t: "……あれっ。向かい側から、逆向きにかぞえたところで止まった。" },
+             { t: "クセが逆回りになることもあるのか？ ……兄貴、そんなの聞いてないぞ。" });
+    }
+  }
+  if (win && S.rou.wins >= ROU_WIN_LIMIT) {
+    S.rou.stopped = true;
+    L.push({ who: "おばちゃん", face: "mienuku", t: "……{name}。あんた、今日それで何回当てた？" },
+           { who: "おばちゃん", face: "mienuku", t: "なにか知ってる顔だね。今日はもうおしまい。ほかの子の番だよ。" },
+           { t: "（おばちゃんはルーレットのコンセントを、すぽっと抜いた。）" });
+  } else if (!win && S.rou.plays === 3 && S.rou.wins === 0 && !S.rouSecret) {
+    L.push({ who: "おばちゃん", t: "ほらほら、10円玉なくなっちゃうよ。駄菓子買う分くらいは残しときな。" });
+  }
+  const done = () => {
+    RU.busy = false; RU.stage = "coin"; RU.bet = null;
+    if (S.time >= CHIME) { $("rUI").style.display = "none"; return gachaIdle(); }
+    if (S.rou.stopped) rouSay("コンセントが抜かれた。ランプはもう光らない。");
+    rouRefresh();
+  };
+  if (L.length) {
+    RU.busy = true; rouRefresh();
+    // おばちゃんが出てくるときは、店先の絵をどけて顔を見せる
+    const face = L.some(l => l.who === "おばちゃん");
+    setTimeout(() => {
+      if (face) $("gacha").style.display = "none";
+      say(L, () => { setFace("normal"); $("gacha").style.display = "block"; done(); });
+    }, win ? 1100 : 400);
+  }
+  else done();
 }
 
 $("leave").onclick = () => {
@@ -1201,6 +1389,13 @@ function showDiary() {
   if (S.peeked) L.push("くじの根元をのぞいたら、おばちゃんにじろっと見られた。こわかった。");
   if (S.kuji === "win") L.push("ひもくじで、げんこつみたいなイチゴ飴が当たった！");
   else if (S.kuji === "lose") L.push("ひもくじはハズレだった。");
+  if (S.rou.plays) {
+    const r = S.rou, net = r.net;
+    L.push(`店先の10円ルーレットを${r.plays}回やって、${r.wins}回当たった。` + (net > 0 ? `${net}円もうかった！` : net < 0 ? `${-net}円そんした。` : "とんとんだった。"));
+    if (r.stopped) L.push("当てすぎて、おばちゃんに「今日はもうおしまい」と言われた。なにか知ってると思われたらしい。");
+    if (r.secretToday) L.push("ルーレットのクセが分かった。止まったランプの向かい側の数字の分だけ進んだところに、つぎは止まる。兄貴のひみつはこれだったんだ。");
+    if (r.gyakuToday) L.push("でも1回、向かい側から逆向きにかぞえたところに止まった。なんでだろう。");
+  }
   if (S.pen === "kaizo") L.push("ボールペンを改造した。ばねを2本つめたら、ノックがすごく固くなった。");
   const B = {
     win: "マサルとの消しゴム勝負に勝って、青いスーパーカーをもらった。",
