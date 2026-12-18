@@ -148,6 +148,7 @@
   #panel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 60%; display: none; z-index: 45;
     background: #f6ecd6; color: #3a2510; border-radius: 2vmin; border: .5vmin solid #8a5a2b; padding: 3vmin; box-shadow: 0 1vmin 4vmin rgba(0,0,0,.6); }
   #panel h2 { font-size: 3.2vmin; margin-bottom: 1vmin; }
+  #stage #panel.side { left: auto; right: 2.5%; width: 44%; transform: translateY(-50%); }   /* 景品の棚：おばちゃんの顔が見えるように右へ */
   #panel p { font-size: 2.4vmin; margin-bottom: 2vmin; color: #6b4a28; }
   #panel .opts { display: flex; flex-direction: column; gap: 1.2vmin; }
   .btn { font: inherit; font-size: 2.6vmin; font-weight: 700; padding: 1.4vmin 2.4vmin; border-radius: 1.6vmin; cursor: pointer;
@@ -290,7 +291,7 @@
       <div id="rCtl">
         <div class="rule">10円玉かメダルを1枚入れて、ボタンで賭けかたをえらぶ。当たりはメダルで出てくる。<br><b>赤・黒</b>：その色に止まればメダル2枚。<br><b>×2〜×20</b>：その数字に止まれば、その枚数。★は店の勝ち。<br>メダルはお金にはもどせない。</div>
         <div class="row2"><button class="btn big" id="rCoin10">10円玉を入れる</button><button class="btn big" id="rCoin">メダルを入れる</button></div>
-        <button class="btn" id="rPrize" style="justify-content:center">メダルを景品とこうかん</button>
+        <button class="btn" id="rPrize" style="justify-content:center">店の中で景品とこうかん</button>
         <div class="nums" id="rNums"></div>
         <button class="btn big" id="rStart">スタート！</button>
         <div id="rSay"></div>
@@ -677,12 +678,14 @@ const HOTS = [
   { id: "dagashi", label: "駄菓子のびん", x: 9,  y: 9,  w: 22, h: 44, go: () => openDagashi() },
   { id: "kuji",    label: "ひもくじ 20円", x: 53, y: 1,  w: 10, h: 28, top: true, go: () => openKuji() },
   { id: "pen",     label: "文房具のたな",   x: 75, y: 46, w: 21, h: 28, go: () => openPen() },
+  // おばちゃんの後ろの棚：メダルを持っているときだけ光る
+  { id: "keihin",  label: "景品の棚（メダル）", x: 58, y: 33, w: 13, h: 15, go: () => openPrizes(), show: () => S.medals > 0 || (S.prizes || []).length },
 ];
 function buildHots() {
   const box = $("hotspots"); box.innerHTML = "";
   HOTS.forEach(h => {
     const d = document.createElement("div");
-    d.className = "hot" + (h.top ? " top" : "");
+    d.className = "hot" + (h.top ? " top" : ""); d.dataset.id = h.id;
     Object.assign(d.style, { left: h.x + "%", top: h.y + "%", width: h.w + "%", height: h.h + "%" });
     d.innerHTML = `<div class="tag">${h.label}</div>`;
     d.onclick = () => { if (!d.classList.contains("disabled")) { hideShopUI(); h.go(); } };
@@ -695,6 +698,7 @@ function shopIdle() {
   setFace("normal");
   $("hotspots").style.display = "block";
   setLeaveLabel(); $("leave").style.display = "block"; $("toGacha").style.display = "block";
+  HOTS.forEach(h => { const d = document.querySelector(`#hotspots .hot[data-id="${h.id}"]`); if (d) d.style.display = !h.show || h.show() ? "block" : "none"; });
 }
 function enterShop() {
   $("street").style.display = "none";
@@ -1264,18 +1268,22 @@ const PRIZES = [
   { id: "gindama", n: "銀玉鉄砲", m: 40, line: "棚のいちばん上の、銀色にひかるピストル。メダル40枚。……ついに、手に入れた。マサルが見たらひっくり返るぞ。" },
 ];
 function openPrizes() {
-  setFace("normal"); $("gacha").style.display = "none";
+  setFace("normal"); $("bg").style.display = "block";
+  $("panel").classList.add("side");
   const has = id => (S.prizes || []).includes(id);
+  const close = () => { $("panel").classList.remove("side"); };
   panel(`景品とこうかん（メダル ${S.medals || 0}枚）`, "おばちゃんの後ろの棚。メダルと取りかえてもらえる。", [
     ...PRIZES.map(p => ({ label: p.n + (p.id === "gindama" && has("gindama") ? "（もってる）" : ""), cost: `メダル${p.m}枚`,
       disabled: (S.medals || 0) < p.m || (p.id === "gindama" && has("gindama")),
       go: () => {
+        close();
         S.medals -= p.m; S.prizes = (S.prizes || []).concat(p.id); (S.rou.got = S.rou.got || []).push(p.n); hud();
         if (p.id === "ball") S.balls.push("clear");
         if (p.id === "kaiju" || p.id === "kinako") S.pocket.push(p.n);
-        say([{ who: "おばちゃん", t: p.id === "gindama" ? "あらま、貯めたねえ。……人に向けて撃つんじゃないよ。約束だよ。" : "はいよ、メダル" + p.m + "枚ね。" }, { t: p.line }], openPrizes);
+        say([{ who: "おばちゃん", t: p.id === "gindama" ? "あらま、貯めたねえ。……人に向けて撃つんじゃないよ。約束だよ。" : "はいよ、メダル" + p.m + "枚ね。" }, { t: p.line }],
+          () => S.medals >= 3 ? openPrizes() : shopIdle());
       } })),
-    { label: "ルーレットにもどる", cancel: true, go: () => { $("gacha").style.display = "block"; rouRefresh(); } },
+    { label: "おわる", cancel: true, go: () => { close(); say([{ who: "おばちゃん", t: (S.medals || 0) ? `メダルは${S.medals}枚、あずかっとくよ。また貯めといで。` : "またおいで。" }], shopIdle); } },
   ]);
 }
 const RU = { stage: "coin", bet: null, lit: null, busy: false };
@@ -1371,7 +1379,12 @@ $("rCoin10").onclick = () => {
   spend(10, 0); S.rou.bought++; RU.paid = "yen"; gachaSound("coin"); RU.stage = "bet"; RU.bet = null; rouDraw();
   rouSay("チャリン。10円玉を入れた。どれに賭ける？"); rouRefresh();
 };
-$("rPrize").onclick = () => { if (!RU.busy && RU.stage === "coin") openPrizes(); };
+$("rPrize").onclick = () => {
+  if (RU.busy || RU.stage !== "coin") return;
+  // 景品は店の中のおばちゃんに替えてもらう：店先から店の中へ
+  $("rUI").style.display = "none"; $("gacha").style.display = "none"; $("bg").style.display = "block";
+  say([{ t: "メダルを両手に持って、店の中へ。" }, { who: "おばちゃん", face: "normal", t: "おや、メダルかい。どれにする？" }], openPrizes);
+};
 $("rCoin").onclick = () => {
   if (RU.stage !== "coin" || !(S.medals > 0) || S.rou.stopped) return;
   S.medals--; hud(); RU.paid = "medal"; gachaSound("coin"); RU.stage = "bet"; RU.bet = null; rouDraw();
