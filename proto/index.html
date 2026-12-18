@@ -183,6 +183,7 @@
   #title .welcome { font-size: 3vmin; font-weight: 700; }
   #title .small { font: inherit; font-size: 1.9vmin; background: none; border: none; color: #fff; opacity: .7; text-decoration: underline; cursor: pointer; }
   #devBox { position: absolute; right: 1.5vmin; bottom: 1.5vmin; display: none; gap: 1vmin; }
+  #testBadge { position: absolute; left: 1.5vmin; top: 1.5vmin; display: none; font-size: 2vmin; font-weight: 700; color: #fff; background: #c0281d; padding: .5vmin 1.4vmin; border-radius: .8vmin; }
   #devBox button { font: inherit; font-size: 1.8vmin; padding: .6vmin 1.2vmin; border-radius: .8vmin; border: .3vmin dashed #333; background: #e8e8e8; cursor: pointer; }
 
   #street { z-index: 5; display: none; background: #000 url("../images/gekou.jpg") center / cover no-repeat; }
@@ -260,7 +261,8 @@
     <button class="btn big" id="startBtn">放課後をはじめる</button>
     <div class="note" id="tNote">試作版：毎日ひとつ、放課後がやってくる</div>
     <button class="small" id="resetBtn" style="display:none">はじめから遊ぶ</button>
-    <div id="devBox"><button id="devNext">（開発用）次の日へ進む</button><button id="devReset">（開発用）セーブを消す</button></div>
+    <div id="devBox"><button id="devNext">（開発用）次の日へ進む</button><button id="devToday">（開発用）日付をもとに戻す</button><button id="devReset">（開発用）セーブを消す</button></div>
+    <div id="testBadge">テスト版（本番の記録とは別）</div>
     <button id="a2hsLink">スマホの画面いっぱいで遊ぶには</button>
   </div>
 
@@ -504,15 +506,18 @@ $("sndBtn").onclick = () => {
    日めくり・セーブ
    現実の1日に1回、新しい放課後が来る。日付は現実の今日、曜日は昭和53年のもの。
    ========================================================= */
-const SAVE_KEY = "dagashiya_save_v1";
+// テスト版（/test/）は本番（/proto/）とセーブを分ける。同じファイルを置き、場所で切りかえる
+const TEST = /\/test\//.test(location.pathname);
+const SAVE_KEY = TEST ? "dagashiya_test_save_v1" : "dagashiya_save_v1";
+const OFFSET_KEY = TEST ? "dagashiya_test_devoffset" : "dagashiya_devoffset";
 // 次の日に持ち越すもの（それ以外は毎日リセット）
 const KEEP = ["name", "gender", "day", "bank", "lost", "lastBattle", "raceTold", "history", "lastDate",
   "cars", "car", "balls", "weighted", "staples", "pen", "secret", "sawWeight", "sbSpin", "sbBoom",
   "atari", "gotGold", "pocket", "raceReady", "seenGacha", "seenBallGacha", "sawLedger", "sbDemo", "todayStart",
   "medals", "azuke", "azukeLog", "prizes", "sawGlue", "glue", "glued", "rouPlays", "rouHintTold", "rouPredHits", "rouSecret", "rouGyaku", "seenRou"];
 let DREAM = false;   // 夢の中の放課後（遊び終えた日の2回目以降。記録に残らない）
-const DEV = /[?&]dev\b/.test(location.search);    // 開発用：URLの最後に ?dev をつけると出る
-function devOffset() { try { return +localStorage.getItem("dagashiya_devoffset") || 0; } catch (e) { return 0; } }
+const DEV = TEST || /[?&]dev\b/.test(location.search);    // 開発用ボタン：テスト版では常に、本番ではURLの最後に ?dev をつけると出る
+function devOffset() { try { return +localStorage.getItem(OFFSET_KEY) || 0; } catch (e) { return 0; } }
 function realToday() { const d = new Date(); d.setDate(d.getDate() + devOffset()); return d; }
 function ymd(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
 const WD = "日月火水木金土";
@@ -550,8 +555,11 @@ $("resetBtn").onclick = () => {
   if (!confirm("これまでの持ち物やひみつが、ぜんぶ消えます。はじめから遊びますか？")) return;
   try { localStorage.removeItem(SAVE_KEY); } catch (e) {} location.reload();
 };
-$("devNext").onclick = () => { try { localStorage.setItem("dagashiya_devoffset", devOffset() + 1); } catch (e) {} location.reload(); };
-$("devReset").onclick = () => { try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem("dagashiya_devoffset"); } catch (e) {} location.reload(); };
+$("devNext").onclick = () => { try { localStorage.setItem(OFFSET_KEY, devOffset() + 1); } catch (e) {} location.reload(); };
+// 日付だけ現実の今日にもどす（記録はそのまま。進めた日のセーブより前の日付になるので、その日は「もう遊んだ」扱いにはならない）
+$("devToday").onclick = () => { try { localStorage.removeItem(OFFSET_KEY); } catch (e) {} location.reload(); };
+$("devReset").onclick = () => { try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(OFFSET_KEY); } catch (e) {} location.reload(); };
+if (TEST) { $("testBadge").style.display = "block"; document.title = "【テスト版】" + document.title; }
 let GENDER = "boy";
 document.querySelectorAll("#genderBox .btn").forEach(b => b.onclick = () => {
   GENDER = b.dataset.g;
