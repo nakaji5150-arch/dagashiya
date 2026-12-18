@@ -382,6 +382,10 @@ const S = {
   kuji: null,                // 'win' | 'lose'
   peeked: false,             // くじをのぞいてバレた
   pen: "normal",             // normal | bought | kaizo
+  bmode: "otoshi",           // きょうの勝負：otoshi（落としっこ）| race（レース）
+  sawGlue: false,            // マサルのタイヤがテカテカなのに気づいた
+  glue: false,               // 瞬間接着剤を買った
+  glued: [],                 // タイヤに接着剤を塗った消しゴム（よく滑る）
   battle: null,              // 'win' | 'lose' | 'selfout' | 'draw'
   // 10円ルーレット（その日のぶん）
   rou: { plays: 0, wins: 0, net: 0, bought: 0, stopped: false, gyakuToday: false },
@@ -482,8 +486,8 @@ const SAVE_KEY = "dagashiya_save_v1";
 // 次の日に持ち越すもの（それ以外は毎日リセット）
 const KEEP = ["name", "day", "bank", "lost", "lastBattle", "raceTold", "history", "lastDate",
   "cars", "car", "balls", "weighted", "staples", "pen", "secret", "sawWeight", "sbSpin", "sbBoom",
-  "atari", "gotGold", "pocket", "seenGacha", "seenBallGacha", "sbDemo", "todayStart",
-  "medals", "prizes", "rouPlays", "rouHintTold", "rouPredHits", "rouSecret", "rouGyaku", "seenRou"];
+  "atari", "gotGold", "pocket", "raceReady", "seenGacha", "seenBallGacha", "sbDemo", "todayStart",
+  "medals", "prizes", "sawGlue", "glue", "glued", "rouPlays", "rouHintTold", "rouPredHits", "rouSecret", "rouGyaku", "seenRou"];
 let DREAM = false;   // 夢の中の放課後（遊び終えた日の2回目以降。記録に残らない）
 const DEV = /[?&]dev\b/.test(location.search);    // 開発用：URLの最後に ?dev をつけると出る
 function devOffset() { try { return +localStorage.getItem("dagashiya_devoffset") || 0; } catch (e) { return 0; } }
@@ -557,12 +561,13 @@ function openingLines() {
   ]);
   L.push({ who: "マサル", t: "おい、{name}！" });
   if (S.lost.length) L.push({ who: "マサル", t: `おれの${CARS[S.lost[S.lost.length - 1]].ja}、取り返したかったら、今日も店の前で勝負しな！` });
-  else if (["win", "gekokujo", "mself"].includes(S.lastBattle)) L.push({ who: "マサル", t: "きのうのはまぐれだからな！ 今日こそ勝負だ！" });
+  else if (["win", "gekokujo", "mself", "rwin"].includes(S.lastBattle)) L.push({ who: "マサル", t: "きのうのはまぐれだからな！ 今日こそ勝負だ！" });
   else if (S.lastBattle === "draw") L.push({ who: "マサル", t: "きのうの続き、今日こそ決着つけようぜ！ 負けたら消しゴム1個な！" });
   else L.push({ who: "マサル", t: "今日も店の前で消しゴム勝負な！ 負けたら消しゴム1個な！" });
-  if (!S.raceTold) {
-    S.raceTold = true;
-    L.push({ t: "「なあ、レースは？」" }, { who: "マサル", t: "……レースはな、兄貴がタイヤの準備中なんだよ。そのうちな！" });
+  if (!S.raceReady) {
+    S.raceReady = true; S.raceTold = true;
+    L.push({ who: "マサル", t: "それとな、レースもできるぞ！ 兄貴がおれの消しゴムのタイヤ、仕上げてくれたんだ。" },
+           { who: "マサル", t: "台の端から端まで、先に着いたほうが勝ちな。へへへ、今日のおれのは、すべるぜえ。" });
   }
   if ((S.rouPlays || 0) >= 3 && !S.rouHintTold && !S.rouSecret) {
     S.rouHintTold = true;
@@ -758,6 +763,21 @@ function openPen() {
       { who: "おばちゃん", face: "normal", t: "まあいいけどね。さっきもマサルくんの兄ちゃんが同じもの買ってったよ。" },
     ], () => openPen());
   } });
+  if (S.sawGlue && !S.glue) opts.push({ label: "瞬間接着剤を買う", cost: "30円・5分", disabled: S.money < 30, go: () => {
+    spend(30, 5); S.glue = true;
+    say([
+      { who: "おばちゃん", face: "mienuku", t: "瞬間接着剤？ ……指と指をくっつけるんじゃないよ。病院行きだからね。" },
+      { who: "おばちゃん", face: "normal", t: "そういや、マサルくんの兄ちゃんもこないだ買ってったねえ。はやってんのかい。" },
+    ], () => openPen());
+  } });
+  if (S.glue) S.cars.filter(c => !S.glued.includes(c)).forEach(col => opts.push({
+    label: `${CARS[col].short}の消しゴムのタイヤに接着剤を塗る`, cost: "10分", go: () => {
+      spend(0, 10); S.glued.push(col);
+      say([
+        { t: `${CARS[col].short}の消しゴムのタイヤに、接着剤をうすーく塗る。ツンとくるにおい。息を止めて、ふーっと乾かす。` },
+        { t: "指でさわると、つるっ。タイヤがテカテカのカチカチになった。マサルのと同じだ。" },
+      ], () => openPen());
+    } }));
   if (S.staples) S.cars.filter(c => !S.weighted.includes(c)).forEach(col => opts.push({
     label: `${CARS[col].short}の消しゴムの底に芯を埋める`, cost: "10分", go: () => {
       spend(0, 10); S.weighted.push(col);
@@ -770,7 +790,7 @@ function openPen() {
     ? "買ったボールペンは、ちょっとだけノックが固い。……でも、マサルのあの飛び方はこんなもんじゃなかった。"
     : S.pen === "kaizo" ? "改造ボールペンはポケットの中。たなには、ノートや鉛筆やのりが並んでいる。" : "ノックが固そうなボールペンや、ノートや鉛筆が並んでいる。";
   // マサルの消しゴムの裏を見たあとだけ、ホチキスの芯に目が行く
-  const hint = S.sawWeight && !S.staples ? "……すみっこに、ホチキスの芯の小箱がある。" : "";
+  const hint = (S.sawWeight && !S.staples ? "……すみっこに、ホチキスの芯の小箱がある。" : "") + (S.sawGlue && !S.glue ? "……レジの横に、瞬間接着剤の小さなチューブがぶらさがっている。" : "");
   panel("文房具のたな", desc + hint, [...opts, CANCEL]);
 }
 
@@ -1364,7 +1384,13 @@ function rouResult(res, pred) {
 
 $("leave").onclick = () => {
   hideShopUI();
-  say([{ who: "おばちゃん", t: S.retreats ? "また行くのかい。忙しいねえ。" : "はい、気をつけてね。店の前で騒ぐんじゃないよ。" }], startBattle);
+  const go = () => say([{ who: "おばちゃん", t: S.retreats ? "また行くのかい。忙しいねえ。" : "はい、気をつけてね。店の前で騒ぐんじゃないよ。" }], startBattle);
+  if (saved || !S.raceReady) return go();
+  panel("マサルと、なにで勝負する？", "負けたら消しゴム1個。", [
+    { label: "落としっこ（台から落ちたほうが負け）", go: () => { S.bmode = "otoshi"; go(); } },
+    { label: "レース（台の端から端まで、先に着いたほうが勝ち）", go: () => { S.bmode = "race"; go(); } },
+    CANCEL,
+  ]);
 };
 function setLeaveLabel() { $("leave").textContent = S.retreats ? "マサルのところへ戻る" : "店を出る（マサルと勝負）"; }
 
@@ -1435,6 +1461,7 @@ function showDiary() {
   }
   if (S.rou.got && S.rou.got.length) L.push(`メダルを、${S.rou.got.join("と")}と取りかえてもらった。` + (S.rou.got.includes("銀玉鉄砲") ? "銀玉鉄砲！ あしたマサルに見せびらかそう。" : ""));
   if (S.medals) L.push(`メダルはいま${S.medals}枚。` + (!(S.prizes || []).includes("gindama") ? `銀玉鉄砲まで、あと${Math.max(0, 40 - S.medals)}枚。` : ""));
+  if (S.raceFell) L.push(`レースで台から${S.raceFell}回落ちて、スタートからやり直しになった。`);
   if (S.pen === "kaizo") L.push("ボールペンを改造した。ばねを2本つめたら、ノックがすごく固くなった。");
   const B = {
     win: "マサルとの消しゴム勝負に勝って、青いスーパーカーをもらった。",
@@ -1443,6 +1470,8 @@ function showDiary() {
     mself: "マサルが力みすぎて、自分で台から落ちた。「兄貴はもっとうまい」と言っていた。青いスーパーカーをもらった。",
     selfout: "改造ボールペンが強すぎて、自分の消しゴムが台から落ちた。マサルは「それ兄貴も言ってた」と言った。先に言え。",
     draw: "勝負のとちゅうでチャイムが鳴った。決着はあしたにもちこし。",
+    rwin: `マサルとレースをして、${CARS[S.car].ja}で先にゴールした！` + (S.glued.includes(S.car) ? "タイヤに接着剤を塗ったら、すーっとよく滑った。" : "") + "青いスーパーカーをもらった。",
+    rlose: `マサルとレースをして負けた。${CARS[S.car].ja}をとられた。` + (S.sawGlue && !S.glued.length ? "マサルのタイヤはテカテカだった。あれは何を塗ってるんだろう。" : "くやしい。"),
   };
   let bl = S.battle ? B[S.battle] : "マサルとの勝負はしなかった。";
   if (S.prize) bl = bl.replace("青いスーパーカーをもらった。", S.prize);
@@ -1485,15 +1514,22 @@ const CARS = {
   blue:   { ja: "青いの",         short: "青",   m: 1.0,  f: 0.965 },
   gold:   { ja: "金色の",         short: "金色", m: 1.1,  f: 0.966 },   // 当たりの紙の景品。少しだけ何でもできる
 };
-const WEIGHT = 1.4;   // ホチキスの芯を埋めたときの重さ倍率（マサルの青は最初から入っている）
+const WEIGHT = 1.4;
+const GLUE = 0.015;   // タイヤに瞬間接着剤：摩擦が減ってよく滑る（レースで有利、落としっこでは押されやすい）
+// レースのコース（台の左から右へ。ゴール線をこえて、台の上で止まったら勝ち）
+// レースは軽くはじく（RACE_K）。ふつうのタイヤだと3回、接着剤だと2回でゴールに届く長さ（シミュレーションで調整）
+const RACE_K = 0.72;
+const RACE = { START: DESK.x + 110, GOAL: DESK.x + DESK.w - 160, ME_Y: DESK.y + DESK.h * 0.70, HIM_Y: DESK.y + DESK.h * 0.30 };   // ホチキスの芯を埋めたときの重さ倍率（マサルの青は最初から入っている）
 function makeCar(col, who, x, y, ang) {
   const c = CARS[col], wt = who === "him" || S.weighted.includes(col);
-  return { who, col, x, y, vx: 0, vy: 0, ang, sprite: col, out: false, scale: 1, m: c.m * (wt ? WEIGHT : 1), f: c.f };
+  const gl = (who === "him" && S.bmode === "race") || S.glued.includes(col);     // 接着剤のタイヤはよく滑る（マサルの青は兄貴が塗ってある）
+  return { who, col, x, y, vx: 0, vy: 0, ang, sprite: col, out: false, scale: 1, m: c.m * (wt ? WEIGHT : 1), f: Math.min(0.985, c.f + (gl ? GLUE : 0)) };
 }
 let cars, turn, dragging, dragPos, anim, shots;
 
 let saved = null;
 function startBattle() {
+  if (S.bmode === "race") return startRace();
   bgm("shoubu");
   $("bg").style.display = "none";
   $("battle").style.display = "block";
@@ -1526,17 +1562,18 @@ function resetCars() {
 function chooseCar(done) {
   if (S.cars.length < 2) return done();
   panel("どの消しゴムで勝負する？", "筆箱の中のスーパーカー消しゴム。", S.cars.map(col => ({
-    label: CARS[col].ja + (S.weighted.includes(col) ? "（芯入り）" : "") + (col === S.car ? "　←いま使ってる" : ""),
+    label: CARS[col].ja + (S.weighted.includes(col) ? "（芯入り）" : "") + (S.glued.includes(col) ? "（タイヤ テカテカ）" : "") + (col === S.car ? "　←いま使ってる" : ""),
     go: () => { S.car = col; done(); },
   })));
 }
-function penPower() { return S.pen === "kaizo" ? 1.35 : S.pen === "bought" ? 1.05 : 0.95; }
+function penPower() { return (S.pen === "kaizo" ? 1.35 : S.pen === "bought" ? 1.05 : 0.95) * (S.bmode === "race" ? RACE_K : 1); }
 // ペンで弾いたときの初速（重い消しゴムほど少し出にくい）
 function launch(c, a, v) { v /= Math.pow(c.m, 0.25); c.vx = Math.cos(a) * v; c.vy = Math.sin(a) * v; }
 function setHint() {
   $("bbtns").style.display = turn === "me" && shots > 0 ? "flex" : "none";
+  $("askBtn").style.display = S.bmode === "race" ? "none" : "";
   $("bhint").textContent = turn === "me"
-    ? `きみの番：${CARS[S.car].short}の消しゴムを押したまま引いて、はなす`
+    ? (S.bmode === "race" ? "きみの番：ゴール線をこえて、台の上で止めたら勝ち" : `きみの番：${CARS[S.car].short}の消しゴムを押したまま引いて、はなす`)
     : "マサルの番……";
 }
 function toCanvas(e) {
@@ -1557,7 +1594,9 @@ cv.addEventListener("pointerup", () => {
   // 改造ペンは手元がぶれる
   const wob = S.pen === "kaizo" ? (Math.random() - 0.5) * 0.12 : 0;
   const a = Math.atan2(dy, dx) + wob;
-  shoot(me, a, pw * VMAX * penPower());
+  // レースは力かげんの勝負：指先のぶれ。改造ペンは強すぎて加減がきかない
+  const hand = S.bmode === "race" ? 1 + (Math.random() - 0.5) * (S.pen === "kaizo" ? 0.4 : 0.1) : 1;
+  shoot(me, a, pw * VMAX * penPower() * hand);
 });
 function shoot(car, a, v) {
   launch(car, a, v); car.ang = a; turn = "moving"; shots++;
@@ -1604,6 +1643,7 @@ function phys(cars) {
   }
 }
 function settle() {
+  if (S.bmode === "race") return raceSettle();
   const [me, him] = cars;
   S.time += 5; hud();
   let result = null;
@@ -1651,6 +1691,18 @@ $("askBtn").onclick = () => {
 };
 $("lookBtn").onclick = () => {
   $("bbtns").style.display = "none"; turn = "talk";
+  if (S.bmode === "race") {
+    const first = !S.sawGlue; S.sawGlue = true;
+    return say(first ? [
+      { t: "マサルの青い消しゴムを、じっと見る。……さっき、すーっと氷の上みたいに滑っていった。" },
+      { t: "顔を近づけると、タイヤだけがテカテカ光っている。指でさわると、つるっ。カチカチに固い。" },
+      { t: "……なんか塗ってある。においをかぐと、ツンとくる。" },
+      { who: "マサル", t: "かぐなよ！ 気持ちわりいな！" },
+    ] : [
+      { t: "マサルの消しゴムのタイヤは、テカテカのカチカチ。何かを塗って、固めてある。" },
+      { who: "マサル", t: "じろじろ見んなって。" },
+    ], () => { turn = "me"; setHint(); });
+  }
   const first = !S.sawWeight; S.sawWeight = true;
   say(first ? [
     { t: "マサルの青い消しゴムを、じっと見る。……さっきぶつかったとき、こっちだけ跳ね返された気がする。" },
@@ -1682,6 +1734,7 @@ function trial(idx, a, v) {
 }
 let rikimi = false;
 function masaruShot() {
+  if (S.bmode === "race") return raceMasaru();
   const [me, him] = cars;
   const base = Math.atan2(me.y - him.y, me.x - him.x);
   let best = null;
@@ -1718,10 +1771,10 @@ function endBattle(r) {
   turn = "over"; S.battle = r; $("bbtns").style.display = "none";
   // 消しゴムのやりとり（負け・自爆＝自分のを取られる／勝ち＝取られていたのが戻る、なければ青いの）
   let extra = [];
-  if (r === "lose" || r === "selfout") {
+  if (r === "lose" || r === "selfout" || r === "rlose") {
     S.cars = S.cars.filter(c => c !== S.car); if (!S.lost.includes(S.car)) S.lost.push(S.car); S.lostToday = S.car;
     if (r === "selfout") extra.push({ who: "マサル", t: "で、台から落ちたから、それおれのな。" });
-  } else if (["win", "gekokujo", "mself"].includes(r)) {
+  } else if (["win", "gekokujo", "mself", "rwin"].includes(r)) {
     if (S.lost.length) {
       const col = S.lost.pop(); if (!S.cars.includes(col)) S.cars.push(col); S.prize = `取られていた${CARS[col].ja}を取り返した。`;
       extra.push({ t: `……と思ったら、マサルが出したのは青いのじゃなくて、前に取られた${CARS[col].ja}だった。` }, { t: "取り返したぞ！" });
@@ -1759,12 +1812,104 @@ function endBattle(r) {
       { who: "マサル", t: "……いま思い出した。" },
     ],
     draw: [{ who: "マサル", t: "あっ、チャイム。……続きは明日な！ 逃げんなよ！" }],
+    rwin: [{ who: "マサル", t: "うそだろ！？ 兄貴が仕上げたタイヤだぞ！？" },
+      ...(S.glued.includes(S.car) ? [{ who: "マサル", t: "……おまえ、それ、タイヤ……テカテカじゃねえか！ ずりいぞ！" }, { t: "（おまえが言うな。）" }]
+        : [{ who: "マサル", t: "……くそー。約束だからな。持ってけよ。" }])],
+    rlose: [{ who: "マサル", t: `ゴーーール！ ${CARS[S.car].ja}、もーらい！` }, { t: `${CARS[S.car].ja}は、マサルのポケットに消えた。` },
+      { who: "マサル", t: S.sawGlue ? "タイヤのひみつ？ 自分で考えなー。" : "おまえの、なんかブレーキかかってねえ？ へへへ。" }],
   };
   const RACE = [
     { who: "マサル", t: "そうだ、あしたはレースな！ 台の端から端まで、先に着いたほうが勝ち！" },
     { who: "マサル", t: "レースはな、タイヤに何か塗るといいって兄貴が……あ、なんでもねえ！ じゃあな！" },
   ];
   say([...T[r], ...extra, ...(S.day === 1 ? RACE : [])], () => { S.time = Math.max(S.time, CHIME); hud(); checkChime(); });
+}
+
+/* ---- レース ---- */
+function startRace() {
+  bgm("shoubu");
+  $("bg").style.display = "none"; $("battle").style.display = "block";
+  if (saved) {
+    return chooseCar(() => {
+      const pos = saved[0];
+      cars = [makeCar(S.car, "me", pos.x, pos.y, 0), saved[1]]; saved = null; turn = "me"; dragging = false;
+      say([{ who: "マサル", t: "おせえぞ！ レースの続きな！" }], () => { setHint(); loop(); });
+    });
+  }
+  chooseCar(() => {
+    cars = [makeCar(S.car, "me", RACE.START, RACE.ME_Y, 0), makeCar("blue", "him", RACE.START, RACE.HIM_Y, 0)];
+    turn = "talk"; dragging = false; shots = 0; S.racePrompted = false;
+    const H = ["グー", "チョキ", "パー"], mine = Math.floor(Math.random() * 3);
+    let his = Math.floor(Math.random() * 3); const aiko = his === mine; if (aiko) his = (mine + 1 + Math.floor(Math.random() * 2)) % 3;
+    const meFirst = (mine + 1) % 3 === his;     // グー→チョキ→パー→グー
+    loop();
+    say([
+      { who: "マサル", t: "よーし、レースな！ 左のスタートから、右のゴール線まで。" },
+      { who: "マサル", t: "ゴール線をこえて、台の上でピタッと止まったら勝ち。勢いあまって落ちたら、スタートからやり直しだからな！" },
+      { t: "1回ずつ交代ではじく。矢印の先が、だいたい止まるところ。" + (S.pen === "kaizo" ? "……改造ペンだと、力かげんがむずかしそうだ。" : "") },
+      { who: "マサル", t: "先攻はじゃんけんな。じゃーんけーん……ぽん！" },
+      ...(aiko ? [{ t: `${H[mine]}と${H[mine]}。「あいこで……しょ！」` }] : []),
+      { t: `こっちは${H[mine]}、マサルは${H[his]}。` + (meFirst ? "勝った！ こっちが先だ。" : "負けた……。マサルが先だ。") },
+    ], () => {
+      turn = meFirst ? "me" : "him"; setHint();
+      if (!meFirst) { lastShooter = "me"; setTimeout(masaruShot, 900); }
+    });
+  });
+}
+function raceSettle() {
+  const [me, him] = cars;
+  S.time += 5; hud();
+  const done = c => !c.out && c.x >= RACE.GOAL;
+  if (done(me) && (!done(him) || lastShooter === "me")) return endBattle("rwin");
+  if (done(him)) return endBattle("rlose");
+  if (S.time >= CHIME) return endBattle("draw");
+  const fell = cars.filter(c => c.out);
+  const next = () => {
+    turn = lastShooter === "me" ? "him" : "me";
+    if (turn === "me" && lastShooter === "him" && !S.racePrompted) {
+      S.racePrompted = true; turn = "talk";
+      return say([
+        { t: "……なんだ今の。マサルの消しゴム、氷の上みたいにすーっと滑っていったぞ。" },
+        { t: "（勝負のとちゅうでも、マサルの消しゴムを見たり、いったん店に戻ったりできる。）" },
+      ], () => { turn = "me"; setHint(); });
+    }
+    setHint();
+    if (turn === "him") setTimeout(masaruShot, 1100);
+  };
+  if (!fell.length) return next();
+  fell.forEach(c => { c.x = RACE.START; c.y = c.who === "me" ? RACE.ME_Y : RACE.HIM_Y; c.vx = c.vy = 0; c.out = false; c.scale = 1; c.ang = 0; });
+  if (fell.some(c => c.who === "me")) S.raceFell = (S.raceFell || 0) + 1;
+  turn = "talk";
+  say(fell.map(c => c.who === "me"
+    ? { t: "あっ……勢いあまって、台の向こうへ落ちた。スタートからやり直しだ。" }
+    : { who: "マサル", t: "うわっ、すべりすぎた！ ……スタートからな。わかってるよ！" }), next);
+}
+function raceMasaru() {
+  const him = cars[1];
+  const vmax = VMAX * MASARU.pow * RACE_K / Math.pow(him.m, 0.25), reach = vmax / (1 - him.f);
+  const target = RACE.GOAL + 70, dist = target - him.x;
+  const want = dist > reach * 0.85 ? dist / 2 : dist;        // 遠いときは2回に分ける
+  let v = Math.min(vmax, want * (1 - him.f)) * Math.pow(him.m, 0.25);
+  v *= 1 + (Math.random() - 0.5) * 0.45;                       // 改造ペンは加減がきかない
+  if (Math.random() < MASARU.rikimi) v *= 1.5;
+  const a = Math.atan2(RACE.HIM_Y - him.y, 400) * 0.5 + (Math.random() - 0.5) * 0.05;
+  lastShooter = "him"; shoot(him, a, v);
+}
+function drawRaceCourse() {
+  ctx.save();
+  ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.lineWidth = 3; ctx.setLineDash([14, 14]);
+  [RACE.ME_Y, RACE.HIM_Y].forEach(y => { ctx.beginPath(); ctx.moveTo(RACE.START, y); ctx.lineTo(DESK.x + DESK.w - 10, y); ctx.stroke(); });
+  ctx.setLineDash([]);
+  ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.moveTo(RACE.START - 45, DESK.y + 10); ctx.lineTo(RACE.START - 45, DESK.y + DESK.h - 10); ctx.stroke();
+  // ゴール線（チェッカー）
+  const sq = 14;
+  for (let y = DESK.y + 6, k = 0; y < DESK.y + DESK.h - 6; y += sq, k++) {
+    for (let j = 0; j < 2; j++) { ctx.fillStyle = (k + j) % 2 ? "#111" : "#fff"; ctx.fillRect(RACE.GOAL - sq + j * sq, y, sq, sq); }
+  }
+  ctx.font = "bold 30px 'Zen Maru Gothic', sans-serif"; ctx.textAlign = "center"; ctx.lineWidth = 6; ctx.strokeStyle = "rgba(0,0,0,.7)";
+  [["スタート", RACE.START - 45], ["ゴール", RACE.GOAL - sq / 2]].forEach(([t, x]) => { ctx.strokeText(t, x, DESK.y - 14); ctx.fillStyle = "#fff"; ctx.fillText(t, x, DESK.y - 14); });
+  ctx.restore();
 }
 
 const CAR_IMG = {};
@@ -1790,6 +1935,7 @@ function draw() {
     ctx.fillStyle = "#3a2e22"; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = "#b5874f"; ctx.fillRect(DESK.x, DESK.y, DESK.w, DESK.h);
   }
+  if (S.bmode === "race") drawRaceCourse();
   // 名札
   ctx.font = "bold 26px 'Zen Maru Gothic', sans-serif"; ctx.textAlign = "center";
   ctx.lineWidth = 6; ctx.strokeStyle = "rgba(0,0,0,.7)"; ctx.lineJoin = "round";
