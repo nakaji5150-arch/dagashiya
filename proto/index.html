@@ -284,9 +284,9 @@
       <button class="btn" id="rClose">×</button>
       <svg id="rSvg" viewBox="0 0 645 1070"></svg>
       <div id="rCtl">
-        <div class="rule">メダルを1枚入れて、ボタンで賭けかたをえらぶ。<br><b>赤・黒</b>：その色に止まればメダル2枚。<br><b>×2〜×20</b>：その数字に止まれば、その枚数。★は店の勝ち。<br>メダルは10円で1枚。お金にはもどせない。</div>
-        <div class="row2"><button class="btn" id="rBuy">10円でメダル1枚</button><button class="btn" id="rPrize">景品とこうかん</button></div>
-        <button class="btn big" id="rCoin">メダルを入れる</button>
+        <div class="rule">10円玉かメダルを1枚入れて、ボタンで賭けかたをえらぶ。当たりはメダルで出てくる。<br><b>赤・黒</b>：その色に止まればメダル2枚。<br><b>×2〜×20</b>：その数字に止まれば、その枚数。★は店の勝ち。<br>メダルはお金にはもどせない。</div>
+        <div class="row2"><button class="btn big" id="rCoin10">10円玉を入れる</button><button class="btn big" id="rCoin">メダルを入れる</button></div>
+        <button class="btn" id="rPrize" style="justify-content:center">メダルを景品とこうかん</button>
         <div class="nums" id="rNums"></div>
         <button class="btn big" id="rStart">スタート！</button>
         <div id="rSay"></div>
@@ -1227,7 +1227,9 @@ function gachaSound(kind) {
    ・のこり：でたらめ
    ========================================================= */
 // ランプ24個（時計回り、0番が真上）。数字＝倍率で、クセの「進む数」でもある。0は★（緑・店の取り分）
-const ROU_N = [0, 2, 4, 2, 10, 2,  0, 8, 2, 4, 2, 2,  0, 2, 4, 20, 4, 2,  0, 10, 2, 8, 4, 2];
+// 並びはシミュレーションで決めた：クセどおりに止まりやすい場所がかたよって、何も知らない人が同じ所に賭け続けて得をする、ということがない並び
+// （知らずに賭けると、どの賭けかたでも1枚あたり0.76〜0.84枚しか戻らない）
+const ROU_N = [0, 10, 4, 4, 2, 4,  0, 2, 20, 2, 2, 2,  0, 10, 2, 2, 8, 4,  0, 2, 2, 2, 8, 4];
 const ROU_L = ROU_N.length, ROU_HALF = ROU_L / 2;
 // ★は12時・3時・6時・9時の4つ。それ以外は赤と黒が交互（各10個）。赤黒に賭けると×2
 const ROU_C = ROU_N.map((n, i) => i % 6 === 0 ? "G" : ((i % 6) % 2 === 1) === (Math.floor(i / 6) % 2 === 0) ? "R" : "B");
@@ -1265,7 +1267,9 @@ function openPrizes() {
   ]);
 }
 const RU = { stage: "coin", bet: null, lit: null, busy: false };
-function rouPredict(last) { const o = (last + ROU_HALF) % ROU_L, n = ROU_N[o]; return { o, fwd: (o + n) % ROU_L, bwd: (o - n + ROU_L) % ROU_L }; }
+// 進む数＝向かい側のランプの数字。★は10進む（★どうしが向かい合っているので、0だと★から出られなくなる）
+function rouStep(i) { return ROU_N[i] || 10; }
+function rouPredict(last) { const o = (last + ROU_HALF) % ROU_L, n = rouStep(o); return { o, fwd: (o + n) % ROU_L, bwd: (o - n + ROU_L) % ROU_L }; }
 function rouNext(last) {
   const p = rouPredict(last), r = Math.random();
   if (r < 0.70) return { pos: p.fwd, how: "fwd" };
@@ -1305,18 +1309,28 @@ function rouDraw() {
     if (on) h += `<rect x="${x - 30}" y="${y - 30}" width="60" height="60" rx="6" fill="#ffd84a" opacity=".9" filter="url(#rGlow)"/><rect x="${x - 19}" y="${y - 19}" width="38" height="38" rx="3" fill="#fff2a8"/>`;
     h += `<text x="${x}" y="${y + 8}" text-anchor="middle" font-size="${b.label.length > 2 ? 16 : 22}" font-weight="700" fill="${b.id === "R" ? "#c8231b" : "#222"}">${b.label}</text>`;
   });
+  // 投入口の札（上が10円、下がメダル）。入れられるほうが光る
+  [["10円", 526, 762, "yen"], ["メダル", 529, 857, "medal"]].forEach(([t, x, y, k]) => {
+    const ready = RU.stage === "coin" && !RU.busy && !S.rou.stopped && (k === "yen" ? S.money >= 10 : S.medals > 0);
+    const inN = RU.stage !== "coin" && RU.paid === k;
+    if (ready || inN) h += `<rect x="${x - 24}" y="${y - 30}" width="48" height="60" rx="6" fill="#ffd84a" opacity="${inN ? .9 : .45}" filter="url(#rGlow)"/>`;
+    h += `<rect x="${x - 118}" y="${y - 17}" width="84" height="34" rx="4" fill="#f4ead0" stroke="#8d959c" stroke-width="3"/>
+      <text x="${x - 76}" y="${y + 8}" text-anchor="middle" font-size="${t.length > 2 ? 19 : 22}" font-weight="700" fill="#333">${t}</text>`;
+  });
   $("rSvg").innerHTML = h;
 }
 function rouSay(t) { $("rSay").innerHTML = t.replaceAll("{name}", S.name); }
 function rouRefresh() {
   const can = !RU.busy && !S.rou.stopped && S.time < CHIME;
   $("rCoin").disabled = !can || RU.stage !== "coin" || !(S.medals > 0);
-  $("rCoin").textContent = RU.stage === "coin" ? `メダルを入れる（のこり${S.medals || 0}枚）` : "メダル、入ってます";
-  $("rBuy").disabled = RU.busy || RU.stage === "spin" || S.money < 10 || S.time >= CHIME;
+  $("rCoin10").disabled = !can || RU.stage !== "coin" || S.money < 10;
+  $("rCoin").textContent = RU.stage === "coin" ? `メダルを入れる（${S.medals || 0}枚）` : RU.paid === "medal" ? "メダル、入ってます" : "メダルを入れる";
+  $("rCoin10").textContent = RU.stage === "coin" ? "10円玉を入れる" : RU.paid === "yen" ? "10円玉、入ってます" : "10円玉を入れる";
   $("rPrize").disabled = RU.busy || RU.stage !== "coin";
   [...$("rNums").children].forEach((b, i) => { b.disabled = !can || RU.stage !== "bet"; b.classList.toggle("sel", RU.bet === ROU_BETS[i].id); });
   $("rStart").disabled = !can || RU.stage !== "bet" || !RU.bet;
   $("rClose").style.display = RU.busy || RU.stage === "bet" ? "none" : "flex";
+  if (RU.stage !== "spin") rouDraw();
 }
 $("rNums").innerHTML = ROU_BETS.map(b => `<button class="btn${b.id === "R" ? " red" : b.id === "B" ? " black" : ""}">${b.label}</button>`).join("");
 [...$("rNums").children].forEach((b, i) => b.onclick = () => { RU.bet = ROU_BETS[i].id; rouRefresh(); rouDraw(); });
@@ -1334,28 +1348,28 @@ $("toRou").onclick = () => {
       { t: "ガチャガチャの横に、赤い箱みたいな機械がある。10円ルーレットだ。" },
       { t: "まわりに24個のランプ。赤と黒にぬり分けてあって、2や4や8、たった1つだけ「20」がある。緑の★が4つ。" },
       { t: "メダルを入れて、赤か黒か、数字に賭ける。ランプがくるくる回って、どれかで止まる。" },
-      { t: "メダルはおばちゃんに10円で1枚。当たって出てきたメダルは、棚の景品と取りかえてもらえる。いちばん上の棚に、銀玉鉄砲が光っている……。" },
+      { t: "投入口は2つ。10円玉でも、メダルでも遊べる。当たるとメダルが出てきて、メダルは店の棚の景品と取りかえてもらえる。いちばん上の棚に、銀玉鉄砲が光っている……。" },
       { t: "……そういえばマサルが言ってた。兄貴はこのルーレットで、負けたことがないんだって。" },
     ]);
   }
 };
 $("rClose").onclick = () => { if (RU.busy || RU.stage === "bet") return; $("rUI").style.display = "none"; gachaIdle(); };
-$("rBuy").onclick = () => {
-  if (S.money < 10 || RU.busy) return;
-  spend(10, 0); S.medals = (S.medals || 0) + 1; S.rou.bought++; hud(); gachaSound("coin");
-  rouSay(`おばちゃんに10円わたして、メダルを1枚もらった。（メダル ${S.medals}枚）`); rouRefresh();
+$("rCoin10").onclick = () => {
+  if (RU.stage !== "coin" || S.money < 10 || S.rou.stopped) return;
+  spend(10, 0); S.rou.bought++; RU.paid = "yen"; gachaSound("coin"); RU.stage = "bet"; RU.bet = null; rouDraw();
+  rouSay("チャリン。10円玉を入れた。どれに賭ける？"); rouRefresh();
 };
 $("rPrize").onclick = () => { if (!RU.busy && RU.stage === "coin") openPrizes(); };
 $("rCoin").onclick = () => {
   if (RU.stage !== "coin" || !(S.medals > 0) || S.rou.stopped) return;
-  S.medals--; hud(); gachaSound("coin"); RU.stage = "bet"; RU.bet = null; rouDraw();
-  rouSay("カシャン。どの数字に賭ける？"); rouRefresh();
+  S.medals--; hud(); RU.paid = "medal"; gachaSound("coin"); RU.stage = "bet"; RU.bet = null; rouDraw();
+  rouSay("カシャン。メダルを入れた。どれに賭ける？"); rouRefresh();
 };
 $("rStart").onclick = () => {
   if (RU.stage !== "bet" || !RU.bet || RU.busy) return;
   RU.busy = true; RU.stage = "spin"; spend(0, 5); rouRefresh(); rouSay("ジリリリリ……！");
   const from = S.rouPos, pred = rouPredict(from), res = rouNext(from);
-  const steps = ROU_L * 2 + ((res.pos - from + ROU_L) % ROU_L);
+  const steps = ROU_L * 2 + ((res.pos - from + ROU_L) % ROU_L);   // 見た目は必ず時計回りに回る
   let k = 0;
   const tick = () => {
     k++; RU.lit = (from + k) % ROU_L; rouDraw(); gachaSound("tick");
@@ -1369,7 +1383,7 @@ function rouResult(res, pred) {
   const bet = ROU_BETS.find(b => b.id === RU.bet), win = bet.hit(res.pos), pay = bet.pay;
   const name = i => (ROU_N[i] ? (ROU_C[i] === "R" ? "赤の" : "黒の") + ROU_N[i] : "★");
   const betOnPred = bet.hit(pred.fwd) && typeof bet.id === "number";   // クセどおりのランプの数字に賭けていた
-  S.rou.net -= 1;
+  if (RU.paid === "medal") S.rou.net -= 1; else S.rou.yen = (S.rou.yen || 0) + 10;
   const L = [];
   if (win) {
     S.rou.wins++; S.rou.net += pay; S.medals = (S.medals || 0) + pay; hud(); gachaSound("win");
@@ -1401,7 +1415,7 @@ function rouResult(res, pred) {
            { who: "おばちゃん", face: "mienuku", t: "なにか知ってる顔だね。今日はもうおしまい。ほかの子の番だよ。" },
            { t: "（おばちゃんはルーレットのコンセントを、すぽっと抜いた。）" });
   } else if (!win && S.rou.plays === 3 && S.rou.wins === 0 && S.rou.bought >= 3 && !S.rouSecret) {
-    L.push({ who: "おばちゃん", t: "ほらほら、メダルばっかり買ってると、駄菓子買うお金がなくなっちゃうよ。" });
+    L.push({ who: "おばちゃん", t: "ほらほら、10円玉ばっかり入れてると、駄菓子買うお金がなくなっちゃうよ。" });
   }
   const done = () => {
     RU.busy = false; RU.stage = "coin"; RU.bet = null; rouDraw();
@@ -1494,6 +1508,7 @@ function showDiary() {
   if (S.rou.plays) {
     const r = S.rou, net = r.net;
     L.push(`店先のルーレットを${r.plays}回やって、${r.wins}回当たった。` + (net > 0 ? `メダルが${net}枚ふえた！` : net < 0 ? `メダルが${-net}枚へった。` : "メダルはとんとんだった。"));
+    if (r.yen) L.push(`ルーレットに10円玉を${r.yen / 10}枚入れた。`);
     if (r.big) L.push(`×${r.big}が当たった！ メダルがジャラジャラ出てきて、受け皿からこぼれそうだった。`);
     if (r.stopped) L.push("当てすぎて、おばちゃんに「今日はもうおしまい」と言われた。なにか知ってると思われたらしい。");
     if (r.secretToday) L.push("ルーレットのクセが分かった。止まったランプの向かい側の数字の分だけ進んだところに、つぎは止まる。兄貴のひみつはこれだったんだ。");
