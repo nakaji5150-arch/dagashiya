@@ -36,6 +36,8 @@
   #money .coin.c10 { background: radial-gradient(circle at 35% 35%, #e9b98a, #9a5b2c); width: 3.6vmin; height: 3.6vmin; }
   #money .coin.c50 { width: 3.9vmin; height: 3.9vmin; }
   #clock { display: flex; align-items: center; gap: 1.2vmin; font-weight: 700; }
+  #quitBtn { font: inherit; font-size: 1.9vmin; font-weight: 700; margin-left: 1vmin; padding: .5vmin 1.2vmin; border-radius: 1.4vmin; cursor: pointer;
+    border: 2px solid rgba(255,255,255,.6); background: rgba(0,0,0,.35); color: #fff; white-space: nowrap; }
   #sndBtn { font: inherit; font-size: 1.9vmin; font-weight: 700; margin-left: 1vmin; padding: .5vmin 1.2vmin; border-radius: 1.4vmin; cursor: pointer;
     border: 2px solid rgba(255,255,255,.6); background: rgba(0,0,0,.35); color: #fff; white-space: nowrap; }
   #sndBtn.off { opacity: .6; text-decoration: line-through; }
@@ -244,7 +246,7 @@
     #msg { font-size: 4.4vmin; min-height: 26%; } #msg .who { font-size: 3.2vmin; }
     .btn { font-size: 3.6vmin; } .btn.big { font-size: 4vmin; }
     #panel { width: 72%; } #panel h2 { font-size: 4.4vmin; } #panel p { font-size: 3.4vmin; }
-    .hot .tag { font-size: 3.2vmin; } #hud { font-size: 3.2vmin; } #sndBtn { font-size: 2.6vmin; }
+    .hot .tag { font-size: 3.2vmin; } #hud { font-size: 3.2vmin; } #sndBtn, #quitBtn { font-size: 2.6vmin; }
     #bhint, #sbHint { font-size: 3vmin; }
   }
 </style>
@@ -338,7 +340,7 @@
   <div id="hud">
     <div id="money"></div>
     <div id="clock"><span id="time">15:00</span><div id="sky"><div id="skyfill"></div></div><span style="font-size:2vmin;opacity:.8">チャイムまで</span>
-      <button id="sndBtn" title="音楽のオン・オフ">♪ 音あり</button></div>
+      <button id="sndBtn" title="音楽のオン・オフ">♪ 音あり</button><button id="quitBtn" title="やめる">やめる</button></div>
   </div>
 
   <div id="ledger" class="layer"></div>
@@ -1590,6 +1592,22 @@ function synthChime() {
     });
   } catch (e) {}
 }
+/* ---- やめる：今日はもう帰る／タイトルにもどる ---- */
+$("quitBtn").onclick = () => {
+  // メッセージの途中、何かを選んでいる途中、ルーレットが回っている途中、チャイムのあとは押せない
+  if ($("msg").style.display === "block" || $("panel").style.display === "block" || S.chimed || RU.busy) return;
+  panel("やめる？", DREAM ? "夢の中の放課後は、もともと記録に残らない。" : "本番の放課後は、日記を書いたところで記録される。", [
+    ...(DREAM ? [] : [{ label: "今日はもう帰る（日記を書いて記録する）", go: () => goHomeEarly() }]),
+    { label: DREAM ? "タイトルにもどる" : "タイトルにもどる（今日の放課後は記録しない）", go: () => location.reload() },
+    { label: "つづける", cancel: true, go: () => {} },
+  ]);
+};
+function goHomeEarly() {
+  S.chimed = true; S.wentHome = true; saved = null;
+  ["gacha", "rUI", "battle", "sb", "hotspots", "ledger"].forEach(id => { const e = $(id); if (e) e.style.display = "none"; });
+  hideShopUI(); $("bbtns").style.display = "none"; $("bg").style.display = "block"; bgm(null);
+  say([{ t: "まだチャイムは鳴っていないけど、今日はもう帰ることにした。" }, { t: "ランドセルをゆすりながら、夕焼けの道を歩いて帰った。" }], showDiary);
+}
 function showDiary() {
   ["bg", "battle", "hud", "msg", "panel"].forEach(id => $(id).style.display = "none");
   $("dDate").textContent = SH_LABEL;
@@ -1597,6 +1615,7 @@ function showDiary() {
   const L = [];
   if (S.day === 1) L.push("きょう、マサルが「今日のおれは負けねえ」と言って、消しゴム勝負をいどんできた。");
   else if (S.battle) L.push((KIND === "sun" ? "日曜日だけど、" : KIND === "sat" ? "土曜の午後、" : "") + "きょうもマサルと消しゴム勝負をした。");
+  if (S.wentHome) L.push("きょうはチャイムより早く、家に帰った。");
   if (S.foundRed) L.push("消しゴムをぜんぶ取られたと思ったら、筆箱の底から赤いのが1つ出てきた。");
   if (S.eaten.length) L.push(`駄菓子屋で${S.eaten.join("と")}を食べた。`);
   if (S.bribe) L.push(`マサルが妙に強いので、${S.bribe}をあげてひみつを聞き出した。兄貴のまねで、ボールペンを改造していたのだ。ずるい。`);
