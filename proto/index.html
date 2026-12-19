@@ -133,7 +133,9 @@
   #money .medal { display: inline-flex; align-items: center; gap: .6vmin; margin-left: 1.6vmin; color: #ffe27a; }
   #money .medal i { display: inline-block; width: 3.4vmin; height: 3.4vmin; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff3b0, #c9961a); box-shadow: 0 1px 2px #000, inset 0 0 0 .35vmin #a87a10; }
   #rSay { min-height: 6vmin; font-size: 2.3vmin; line-height: 1.5; color: #fff4c2; }
-  #rClose { position: absolute; right: -1.5vmin; top: -1.5vmin; width: 6vmin; height: 6vmin; border-radius: 50%; font-size: 3vmin; padding: 0; justify-content: center; align-items: center; z-index: 2; }
+  #rCtl .rule1 { font-size: 2.3vmin; color: #ffe9a8; display: flex; justify-content: space-between; align-items: center; gap: 1vmin; }
+  #rCtl .howto { font: inherit; font-size: 1.9vmin; font-weight: 700; background: none; border: 2px solid #d9b77a; color: #ffe9a8; border-radius: 1vmin; padding: .3vmin 1vmin; cursor: pointer; white-space: nowrap; }
+  #rCtl .row2.back { margin-top: auto; } #rCtl .row2.back .btn { font-size: 2.4vmin; background: #e9dcbc; }
 
   /* ---- おばちゃんの預かり帳 ---- */
   #ledger { z-index: 38; display: none; align-items: flex-start; justify-content: flex-start; padding: 5% 0 0 6%; background: rgba(0,0,0,.35); }
@@ -297,16 +299,15 @@
     <button class="btn big" id="toSB">縁台の下でスーパーボール</button>
     <div id="toRou" class="hot"><div class="tag">10円ルーレット</div></div>
     <div id="rUI">
-      <button class="btn" id="rClose">×</button>
       <svg id="rSvg" viewBox="0 0 645 1070"></svg>
       <div id="rCtl">
-        <div class="rule">10円玉かメダルを1枚入れて、ボタンで賭けかたをえらぶ。当たりはメダルで出てくる。<br><b>赤・黒</b>：その色に止まればメダル2枚。<br><b>×2〜×20</b>：その数字に止まれば、その枚数。★は店の勝ち。<br>メダルはお金にはもどせない。</div>
-        <div class="row2"><button class="btn big" id="rCoin10">10円玉を入れる</button><button class="btn big" id="rCoin">メダルを入れる</button></div>
-        <button class="btn" id="rBank" style="justify-content:center">おばちゃんに預けたメダルを出してもらう</button>
-        <button class="btn" id="rPrize" style="justify-content:center">店の中で景品とこうかん</button>
+        <div class="rule1">賭けかたを選んで、10円玉かメダルでまわす。<button class="howto" id="rHow">あそびかた</button></div>
+        <div class="rule" id="rRule" style="display:none"><b>赤・黒</b>：その色に止まればメダル2枚。<br><b>×2〜×20</b>：その数字に止まれば、その枚数。★は店の勝ち。<br>入れた1枚は戻らない。メダルはお金にはもどせない。</div>
         <div class="nums" id="rNums"></div>
-        <button class="btn big" id="rStart">スタート！</button>
+        <div class="row2"><button class="btn big" id="rCoin10">10円玉でまわす</button><button class="btn big" id="rCoin">メダルでまわす</button></div>
+        <button class="btn" id="rBank" style="justify-content:center">おばちゃんに預けたメダルを出してもらう</button>
         <div id="rSay"></div>
+        <div class="row2 back"><button class="btn" id="rToMise">店先にもどる</button><button class="btn" id="rToShop">店の中へ</button></div>
       </div>
     </div>
     <div id="gUI">
@@ -1372,17 +1373,14 @@ function rouDraw() {
 function rouSay(t) { $("rSay").innerHTML = t.replaceAll("{name}", S.name); }
 function rouRefresh() {
   const can = !RU.busy && !S.rou.stopped && S.time < CHIME;
-  $("rCoin").disabled = !can || RU.stage !== "coin" || !(S.medals > 0);
-  $("rCoin10").disabled = !can || RU.stage !== "coin" || S.money < 10;
+  $("rCoin").disabled = !can || !(S.medals > 0);
+  $("rCoin10").disabled = !can || S.money < 10;
+  $("rCoin").textContent = `メダルでまわす（${S.medals || 0}枚）`;
   $("rBank").style.display = S.azuke > 0 ? "flex" : "none";
   $("rBank").textContent = `おばちゃんに預けたメダルを出してもらう（${S.azuke || 0}枚）`;
-  $("rBank").disabled = RU.busy || RU.stage !== "coin";
-  $("rCoin").textContent = RU.stage === "coin" ? `メダルを入れる（${S.medals || 0}枚）` : RU.paid === "medal" ? "メダル、入ってます" : "メダルを入れる";
-  $("rCoin10").textContent = RU.stage === "coin" ? "10円玉を入れる" : RU.paid === "yen" ? "10円玉、入ってます" : "10円玉を入れる";
-  $("rPrize").disabled = RU.busy || RU.stage !== "coin";
-  [...$("rNums").children].forEach((b, i) => { b.disabled = !can || RU.stage !== "bet"; b.classList.toggle("sel", RU.bet === ROU_BETS[i].id); });
-  $("rStart").disabled = !can || RU.stage !== "bet" || !RU.bet;
-  $("rClose").style.display = RU.busy || RU.stage === "bet" ? "none" : "flex";
+  $("rBank").disabled = RU.busy;
+  [...$("rNums").children].forEach((b, i) => { b.disabled = RU.busy; b.classList.toggle("sel", RU.bet === ROU_BETS[i].id); });
+  $("rToMise").disabled = $("rToShop").disabled = RU.busy;
   if (RU.stage !== "spin") rouDraw();
 }
 $("rNums").innerHTML = ROU_BETS.map(b => `<button class="btn${b.id === "R" ? " red" : b.id === "B" ? " black" : ""}">${b.label}</button>`).join("");
@@ -1390,7 +1388,7 @@ $("rNums").innerHTML = ROU_BETS.map(b => `<button class="btn${b.id === "R" ? " r
 $("toRou").onclick = () => {
   if ($("toRou").classList.contains("disabled") || $("msg").style.display === "block") return;
   gachaHideIdle(); setFace("normal");
-  RU.stage = "coin"; RU.bet = null; RU.lit = S.rouPos; RU.busy = false;
+  RU.stage = "coin"; RU.bet = RU.bet || 2; RU.lit = S.rouPos; RU.busy = false;   // 賭けかたは前回のまま（最初は×2）
   rouDraw(); $("rUI").style.display = "flex";
   rouSay(S.rou.stopped ? "おばちゃんに止められている。今日はもうできない。"
     : S.money < 10 && !(S.medals > 0) ? "10円玉もメダルもない……。見てるだけ。" : "ランプがひとつ、ぼんやり光ったままだ。さっきだれかがやったらしい。");
@@ -1406,7 +1404,13 @@ $("toRou").onclick = () => {
     ]);
   }
 };
-$("rClose").onclick = () => { if (RU.busy || RU.stage === "bet") return; $("rUI").style.display = "none"; gachaIdle(); };
+$("rHow").onclick = () => { const r = $("rRule"); r.style.display = r.style.display === "none" ? "block" : "none"; };
+$("rToMise").onclick = () => { if (RU.busy) return; $("rUI").style.display = "none"; gachaIdle(); };
+$("rToShop").onclick = () => {
+  if (RU.busy) return;
+  $("rUI").style.display = "none"; $("gacha").style.display = "none"; $("bg").style.display = "block";
+  say([{ who: "おばちゃん", face: "normal", t: "おかえり。" }], shopIdle);
+};
 $("rBank").onclick = () => {
   if (RU.busy || RU.stage !== "coin" || !(S.azuke > 0)) return;
   $("rUI").style.display = "none"; $("gacha").style.display = "none"; $("bg").style.display = "block";
@@ -1421,24 +1425,16 @@ $("rBank").onclick = () => {
     rouSay(`おばちゃんから、メダルを${n}枚出してもらった。`); rouRefresh();
   });
 };
+// 1回押せば、入れてすぐ回る（賭けかたは選んだまま）
 $("rCoin10").onclick = () => {
-  if (RU.stage !== "coin" || S.money < 10 || S.rou.stopped) return;
-  spend(10, 0); S.rou.bought++; RU.paid = "yen"; gachaSound("coin"); RU.stage = "bet"; RU.bet = null; rouDraw();
-  rouSay("チャリン。10円玉を入れた。どれに賭ける？"); rouRefresh();
-};
-$("rPrize").onclick = () => {
-  if (RU.busy || RU.stage !== "coin") return;
-  // 景品は店の中のおばちゃんに替えてもらう：店先から店の中へ
-  $("rUI").style.display = "none"; $("gacha").style.display = "none"; $("bg").style.display = "block";
-  say([{ t: "メダルを両手に持って、店の中へ。" }, { who: "おばちゃん", face: "normal", t: "おや、メダルかい。どれにする？" }], openPrizes);
+  if (RU.busy || S.money < 10 || S.rou.stopped || S.time >= CHIME) return;
+  spend(10, 0); S.rou.bought++; RU.paid = "yen"; gachaSound("coin"); rouSpin();
 };
 $("rCoin").onclick = () => {
-  if (RU.stage !== "coin" || !(S.medals > 0) || S.rou.stopped) return;
-  S.medals--; hud(); RU.paid = "medal"; gachaSound("coin"); RU.stage = "bet"; RU.bet = null; rouDraw();
-  rouSay("カシャン。メダルを入れた。どれに賭ける？"); rouRefresh();
+  if (RU.busy || !(S.medals > 0) || S.rou.stopped || S.time >= CHIME) return;
+  S.medals--; hud(); RU.paid = "medal"; gachaSound("coin"); rouSpin();
 };
-$("rStart").onclick = () => {
-  if (RU.stage !== "bet" || !RU.bet || RU.busy) return;
+function rouSpin() {
   RU.busy = true; RU.stage = "spin"; spend(0, 5); rouRefresh(); rouSay("ジリリリリ……！");
   const from = S.rouPos, pred = rouPredict(from), res = rouNext(from);
   const steps = ROU_L * 2 + ((res.pos - from + ROU_L) % ROU_L);   // 見た目は必ず時計回りに回る
@@ -1490,7 +1486,7 @@ function rouResult(res, pred) {
     L.push({ who: "おばちゃん", t: "ほらほら、10円玉ばっかり入れてると、駄菓子買うお金がなくなっちゃうよ。" });
   }
   const done = () => {
-    RU.busy = false; RU.stage = "coin"; RU.bet = null; rouDraw();
+    RU.busy = false; RU.stage = "coin"; rouDraw();
     if (S.time >= CHIME) { $("rUI").style.display = "none"; return gachaIdle(); }
     if (S.rou.stopped) rouSay("コンセントが抜かれた。ランプはもう光らない。");
     rouRefresh();
