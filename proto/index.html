@@ -63,6 +63,8 @@
 
   /* ---- ガチャガチャ ---- */
   #gacha { z-index: 20; display: none; background: #000 url("../images/gacha.jpg") center / cover no-repeat; }
+  #gacha.xmas { background-image: url("../images/gacha_xmas.jpg"); }   /* 12/24・25：ブーツとモール飾りの店先 */
+  #toBoot { position: absolute; left: 78.5%; top: 9%; width: 20.5%; height: 15%; display: none; }
   #gHot { position: absolute; }
   .hot.gside { animation: none; border-color: rgba(255,255,255,.35); }
   .hot.gside .tag { opacity: .8; }
@@ -148,6 +150,21 @@
   #ledger .lrow { display: flex; justify-content: space-between; height: 4.6vmin; line-height: 4.8vmin; font-size: 2.8vmin; padding: 0 1vmin; }
   #ledger .lrow.me { color: #12358a; font-weight: 600; }
   #ledger s { opacity: .45; }
+  /* ---- スタンプカード ---- */
+  #dText .yokoku { display: inline-block; margin-top: 1vmin; color: #b3261e; font-weight: 600; }
+  #tEvents { font-size: 2.2vmin; color: #fff4c2; margin-top: .6vmin; letter-spacing: .1vmin; }
+  #ledger .stampcard { width: 50vmin; background: #fdf6e4; color: #3a2a1a; font-family: "Klee One", serif; padding: 2vmin 2.6vmin 2.4vmin; border-radius: 1vmin;
+    border: .5vmin solid #d9a441; box-shadow: 0 1.5vmin 3vmin rgba(0,0,0,.55); transform: rotate(2deg); }
+  #ledger .stampcard .st { font-size: 3vmin; font-weight: 700; text-align: center; color: #b3261e; letter-spacing: .3vmin; }
+  #ledger .stampcard .sn { font-size: 2.3vmin; margin: .8vmin 0 1.2vmin; border-bottom: 1px dashed #b9a27a; }
+  #ledger .stampcard .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1.2vmin; }
+  #ledger .stampcard .sc { position: relative; aspect-ratio: 1; border: 2px dashed #c9b28a; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+  #ledger .stampcard .sc .no { position: absolute; font-size: 1.8vmin; color: #b9a27a; }
+  #ledger .stampcard .sc b { width: 85%; height: 85%; border: .45vmin solid #c8231b; border-radius: 50%; color: #c8231b; font-size: 3.2vmin;
+    display: flex; align-items: center; justify-content: center; background: #fdf6e4; transform: rotate(-12deg); opacity: .88; }
+  #ledger .stampcard .sc.new b { animation: stampIn .5s ease-out; }
+  @keyframes stampIn { 0% { transform: scale(2.2) rotate(-12deg); opacity: 0; } 70% { transform: scale(.92) rotate(-12deg); opacity: 1; } 100% { transform: scale(1) rotate(-12deg); } }
+  #ledger .stampcard .sf { font-size: 2vmin; text-align: right; margin-top: 1.2vmin; color: #7a5a2a; }
   /* ---- message box ---- */
   #msg { position: absolute; left: 3%; right: 3%; bottom: 3%; min-height: 22%; display: none; z-index: 40;
     background: rgba(20, 14, 8, .88); border: .4vmin solid #d9b77a; border-radius: 2vmin;
@@ -264,6 +281,7 @@
     <input id="nameInput" maxlength="8" placeholder="きみの名前（例：ひろし）">
     <button class="btn big" id="startBtn">放課後をはじめる</button>
     <div class="note" id="tNote">試作版：毎日ひとつ、放課後がやってくる</div>
+    <div id="tEvents"></div>
     <button class="small" id="resetBtn" style="display:none">はじめから遊ぶ</button>
     <div id="devBox"><button id="devNext">（開発用）次の日へ進む</button><button id="devToday">（開発用）日付をもとに戻す</button><button id="devReset">（開発用）セーブを消す</button></div>
     <div id="testBadge">テスト版（本番の記録とは別）</div>
@@ -293,6 +311,7 @@
   <button class="btn big" id="toGacha">店先のガチャガチャ</button>
 
   <div id="gacha" class="layer">
+    <div id="toBoot" class="hot"><div class="tag">お菓子のブーツ 300円</div></div>
     <div id="gHot" class="hot"><div class="tag">スーパーカー消しゴム 20円</div></div>
     <div id="gHotL" class="hot"><div class="tag">スーパーボール 20円</div></div>
     <div id="gHotR" class="hot gside"><div class="tag">怪獣消しゴム 20円</div></div>
@@ -418,6 +437,9 @@ const S = {
   // 10円ルーレット（ずっと持ち越すもの）
   medals: 0,                 // 手もとのメダル（その日のうちだけ。帰るときはおばちゃんに預ける）
   azuke: 0,                  // おばちゃんの預かり帳にあるメダル（毎日持ち越し）
+  stamps: 0,                 // スタンプカードのハンコ（10個でメダル5枚）
+  stampDate: null,           // 最後にハンコを押してもらった日（現実の日付）
+  stampCards: 0,             // いっぱいになったカードの数
   azukeLog: [],              // 預かり帳の自分の行の、消した跡（前の枚数）
   prizes: [],                // メダルで交換した景品
   rouPlays: 0,               // これまでに遊んだ回数
@@ -517,7 +539,7 @@ const OFFSET_KEY = TEST ? "dagashiya_test_devoffset" : "dagashiya_devoffset";
 const KEEP = ["name", "gender", "day", "bank", "lost", "lastBattle", "raceTold", "history", "lastDate",
   "cars", "car", "balls", "weighted", "staples", "pen", "secret", "sawWeight", "sbSpin", "sbBoom",
   "atari", "gotGold", "pocket", "raceReady", "seenGacha", "seenBallGacha", "sawLedger", "sbDemo", "todayStart",
-  "medals", "azuke", "azukeLog", "prizes", "sawGlue", "glue", "glued", "rouPlays", "rouHintTold", "rouPredHits", "rouSecret", "rouGyaku", "seenRou"];
+  "medals", "azuke", "azukeLog", "stamps", "stampDate", "stampCards", "prizes", "sawGlue", "glue", "glued", "rouPlays", "rouHintTold", "rouPredHits", "rouSecret", "rouGyaku", "seenRou"];
 let DREAM = false;   // 夢の中の放課後（遊び終えた日の2回目以降。記録に残らない）
 const DEV = TEST || /[?&]dev\b/.test(location.search);    // 開発用ボタン：テスト版では常に、本番ではURLの最後に ?dev をつけると出る
 function devOffset() { try { return +localStorage.getItem(OFFSET_KEY) || 0; } catch (e) { return 0; } }
@@ -529,10 +551,19 @@ function loadSave() { try { const j = JSON.parse(localStorage.getItem(SAVE_KEY))
 function writeSave() { try { const o = {}; KEEP.forEach(k => o[k] = S[k]); localStorage.setItem(SAVE_KEY, JSON.stringify(o)); } catch (e) {} }
 const TODAY = realToday(), SH = showaDay(TODAY), SAVED = loadSave();
 const KIND = SH.w === 0 ? "sun" : SH.w === 6 ? "sat" : "week";
+// 冬休み（12/24〜1/7）：学校がないので、昼ごはんのあとから遊べる。日曜はいつもどおり日曜
+const FUYU = (SH.m === 12 && SH.d >= 24) || (SH.m === 1 && SH.d <= 7);
+const XMAS = SH.m === 12 && (SH.d === 24 || SH.d === 25);
+const DK = FUYU && KIND !== "sun" ? "fuyu" : KIND;
+const SHOGATSU = SH.m === 1 && SH.d <= 3;
+// 店の中の曲：クリスマス（12/24・25）とお正月（1/1〜3）は季節版に差し替える
+if (XMAS) MUSIC.mise = "../audio/dagashi_04_xmas_loop.flac";
+if (SHOGATSU) MUSIC.mise = "../audio/dagashi_05_shogatsu_loop.flac";
 const SH_LABEL = `昭和53年 ${SH.m}月${SH.d}日（${WD[SH.w]}）`;
 function titleInit() {
   $("tDate").textContent = SH_LABEL;
-  const kindNote = { week: "学校がおわったら、駄菓子屋へ。", sat: "土曜日は半ドン。昼ごはんのあとから遊べる。", sun: "日曜日。学校はお休み。" }[KIND];
+  setTimeout(() => { const ev = upcomingEvents(); $("tEvents").textContent = ev.length ? "このさきの行事：" + ev.join("　") : ""; });   // 行事の表はこのあとで定義されるので、読み込み後に
+  const kindNote = { week: "学校がおわったら、駄菓子屋へ。", sat: "土曜日は半ドン。昼ごはんのあとから遊べる。", sun: "日曜日。学校はお休み。", fuyu: "冬休み。お昼ごはんのあとから、たっぷり遊べる。" }[DK] + (XMAS ? "　今日はクリスマス。" : "");
   if (SAVED) {
     $("nameInput").style.display = "none"; $("genderBox").style.display = "none"; $("resetBtn").style.display = "block";
     $("tWelcome").style.display = "block"; $("tWelcome").textContent = `おかえり、${SAVED.name}。`;
@@ -577,7 +608,7 @@ function beginDay() {
   if (DREAM) Object.assign(S, JSON.parse(JSON.stringify(SAVED.todayStart)));   // きょうの放課後の始まりに戻る
   else { const o = {}; KEEP.forEach(k => { if (k !== "todayStart" && k !== "history") o[k] = JSON.parse(JSON.stringify(S[k] === undefined ? null : S[k])); }); S.todayStart = o; }
   S.day = (S.day || 0) + 1;
-  START = KIND === "week" ? 15 * 60 : 14 * 60;
+  START = DK === "week" ? 15 * 60 : DK === "fuyu" ? 13 * 60 : 14 * 60;
   S.time = START; S.money = 100;
   if (S.medals) { S.azuke = (S.azuke || 0) + S.medals; S.medals = 0; }   // 前の版のセーブ：手もとのメダルは預かり帳へ
   S.foundRed = false;
@@ -589,7 +620,9 @@ function openingLines() {
     week: [{ t: "キーンコーンカーンコーン……。" }, { t: "ポケットの中で、100円玉がじっとり温かい。今日の100円だ。" }],
     sat: [{ t: "土曜日は半ドン。4時間目がおわれば、もう放課後だ。" }, { t: "家で昼ごはんをかきこんで、100円玉を握りしめて飛び出した。" }],
     sun: [{ t: "日曜日。昼ごはんのあと、テレビもつまらないので外に出た。" }, { t: "ポケットの中で、今日の100円玉を握りしめる。足は自然と、学校の裏門のほうへ向かう。" }],
-  }[KIND].slice();
+    fuyu: [{ t: "冬休み。朝はこたつでみかんを食べて、宿題のドリルは……あとで。" }, { t: "お昼ごはんのあと、手ぶくろをはめて、100円玉を握りしめて飛び出した。今日はたっぷり遊べる。" }],
+  }[DK].slice();
+  if (XMAS) L.push({ t: SH.d === 24 ? "今日はクリスマス・イブ。商店街から、ジングルベルが聞こえてくる。" : "クリスマス。……うちにはサンタは来なかった。そういうことは、もうなんとなく分かっている。" });
   if (DREAM) L.unshift({ t: "（これは夢の中の放課後。何をしても、あしたには残らない。）" });
   if (S.foundRed) L.push({ t: "筆箱をのぞいたら、消しゴムが1つもない。……と思ったら、底のほうから前に拾った赤いのが出てきた。" });
   if (S.day === 1) return L.concat([
@@ -720,7 +753,7 @@ function buildHots() {
 function hideShopUI() { $("hotspots").style.display = "none"; $("leave").style.display = "none"; $("toGacha").style.display = "none"; }
 function shopIdle() {
   if (checkChime()) return;
-  setFace("normal");
+  setFace("normal"); $("bg").style.display = "block";   // どこから戻っても、店の絵を必ず出す
   $("hotspots").style.display = "block";
   setLeaveLabel(); $("leave").style.display = "block"; $("toGacha").style.display = "block";
   HOTS.forEach(h => { const d = document.querySelector(`#hotspots .hot[data-id="${h.id}"]`); if (d) d.style.display = !h.show || h.show() ? "block" : "none"; });
@@ -731,9 +764,9 @@ function enterShop() {
   S.time = START + 10; hud();
   buildHots();
   say([
-    { who: "おばちゃん", face: "normal", t: KIND === "week" ? "はい、おかえり。……あら{name}、ランドセルしょったまま来たの。" : KIND === "sat" ? "はい、いらっしゃい。土曜はみんな早いねえ。" : "はい、いらっしゃい。日曜も来たのかい、{name}。" },
-    ...(S.day === 1 ? [{ t: "（光っているところを押すと、買ったり遊んだりできる。お金と時間はどんどん減っていく。）" }] : []),
-  ], shopIdle);
+    { who: "おばちゃん", face: "normal", t: DK === "week" ? "はい、おかえり。……あら{name}、ランドセルしょったまま来たの。" : DK === "sat" ? "はい、いらっしゃい。土曜はみんな早いねえ。" : DK === "fuyu" ? "はい、いらっしゃい。冬休みかい、{name}。あんたは毎日来るんだろうねえ。" : "はい、いらっしゃい。日曜も来たのかい、{name}。" },
+    ...(S.day === 1 ? [{ t: "（光っているところを押すと、買ったり遊んだりできる。お金と時間はどんどん減っていく。）" }] : [{ who: "おばちゃん", t: obaLine() }]),
+  ], () => stampToday(shopIdle));
 }
 
 /* ---- 駄菓子 ---- */
@@ -862,9 +895,44 @@ function gachaIdle() {
   $("gBack").style.display = "flex"; $("gShake").style.display = S.shook ? "none" : "flex";
   $("toSB").style.display = S.balls.length ? "flex" : "none";
   $("toRou").style.display = "block"; $("toRou").classList.remove("disabled");
+  $("toBoot").style.display = XMAS && !S.bootToday ? "block" : "none";
   $("gUI").style.display = "none"; $("rUI").style.display = "none";
 }
-function gachaHideIdle() { ["gHot", "gHotL", "gHotR", "gBack", "gShake", "toSB", "toRou"].forEach(id => $(id).style.display = "none"); }
+function gachaHideIdle() { ["gHot", "gHotL", "gHotR", "gBack", "gShake", "toSB", "toRou", "toBoot"].forEach(id => $(id).style.display = "none"); }
+/* ---- クリスマスのお菓子のブーツ（12/24・25だけ。300円。この日だけ貯金箱から出してこられる） ---- */
+if (XMAS) $("gacha").classList.add("xmas");
+const BOOT = 300;
+const BOOT_SETS = [
+  { items: ["チョコの金貨", "ミルキー", "サンタの形の笛ラムネ"], toy: "ちいさなプラモデルの車", line: "銀色の網をやぶると、チョコの金貨がジャラッ。底のほうに、ちいさなプラモデルの車が入っていた。" },
+  { items: ["マーブルチョコ", "フーセンガム", "ハッカ飴"], toy: "鉄砲の形のブリキの笛", line: "ブーツを逆さにすると、お菓子がザラザラ。いちばん底に、ブリキの笛。吹いたら、おばちゃんににらまれた。" },
+  { items: ["ココアシガレット", "チョコの金貨", "ゼリービーンズ"], toy: "ゴムでとばす紙飛行機", line: "セロハンを開ける音が、なんだかうれしい。ゼリービーンズの下から、ゴムでとばす紙飛行機が出てきた。" },
+];
+$("toBoot").onclick = () => {
+  if ($("msg").style.display === "block") return;
+  gachaHideIdle();
+  const short = BOOT - S.money, bank = S.bank || 0;
+  const desc = "軒下に吊るされた、お菓子がぎっしりの赤いブーツ。銀紙のふちどりが光っている。" + (short > 0 ? `……でも、手持ちは${S.money}円。あと${short}円足りない。` : "");
+  const opts = [];
+  if (short <= 0) opts.push({ label: "お菓子のブーツを買う", cost: `${BOOT}円`, go: buyBoot });
+  else if (bank >= short) opts.push({ label: `家に走って、ブタの貯金箱から${short}円出してくる`, cost: "20分", go: () => {
+    spend(0, 20); S.bank = bank - short; S.money += short; S.bootBank = short; hud();
+    say([{ t: "家まで全力で走った。ブタの貯金箱をひっくり返して、すき間から10円玉を一枚ずつ振り出す。" },
+         { t: `ちょうど${short}円。息を切らして店にもどった。` }], buyBoot);
+  } });
+  opts.push({ label: short > 0 && bank < short ? `……がまんする（貯金箱にも${bank}円しかない）` : "やめておく", cancel: true, go: gachaIdle });
+  panel(`お菓子のブーツ（${BOOT}円）`, desc, opts);
+};
+function buyBoot() {
+  spend(BOOT, 5); S.bootToday = true;
+  const set = BOOT_SETS[Math.floor(Math.random() * BOOT_SETS.length)];
+  S.boot = set; S.pocket.push(...set.items, set.toy);
+  say([
+    { who: "おばちゃん", face: "normal", t: SH.d === 24 ? "はい、メリークリスマス。……ひとりで全部食べるんじゃないよ。" : "最後のひとつだよ。よかったねえ。" },
+    { t: set.line },
+    { t: `中身：${set.items.join("、")}、それと${set.toy}。全部ポケットにつめこんだ。` },
+  ], gachaIdle);
+}
+
 $("gBack").onclick = () => {
   $("gacha").style.display = "none";
   if (S.atari && !S.gotGold) return exchangeAtari();
@@ -930,7 +998,7 @@ function openGachaUI(kind) {
     ? Object.keys(BALLS).map(k => `<img src="${ballDataURL(k)}" alt="" style="height:70%">`).join("") + `<span class="q">？</span>`
     : `<img src="../images/car_red.png" alt=""><img src="../images/car_yellow.png" alt=""><img src="../images/car_green.png" alt=""><span class="q">？</span>`;
   $("gUI").style.display = "block"; $("prize").style.display = "none";
-  $("capsule").className = ""; $("slot").classList.remove("done");
+  $("capsule").className = ""; $("capsule").style.display = ""; $("slot").classList.remove("done");   // 前の回で隠したカプセルを元に戻す
   $("knob").classList.add("off"); $("knobRot").setAttribute("transform", "rotate(0)");
   $("gClose").style.display = "flex";
   $("knobHint").textContent = S.money < 20 ? "お金が足りない……" : "まず10円玉を2枚入れる";
@@ -942,7 +1010,7 @@ $("slot").onclick = () => {
   $("slot").querySelector(".lbl").innerHTML = `10円玉を<br>入れる（${G.coins}/2）`;
   if (G.coins === 2) {
     G.stage = "turn"; spend(0, 5); $("slot").classList.add("done"); $("knob").classList.remove("off");
-    $("knobHint").textContent = "ハンドルをつかんで、ぐるっと1回まわす"; $("gClose").style.display = "none";
+    $("knobHint").textContent = "ハンドルを押すか、つかんでまわす（ガチャッ、が4回）"; $("gClose").style.display = "none";
   }
 };
 // ハンドルを回す（ドラッグで角度を足していく。時計回りだけ数える）
@@ -950,23 +1018,31 @@ function knobAngle(e) {
   const r = $("knob").getBoundingClientRect();
   return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2));
 }
+// 回し方は2通り：ハンドルを押すたびに90°（4回で1周）／つかんでまわす（どちら向きでも数える）
+function knobAdd(d) {
+  const Q = Math.PI / 2, before = Math.floor(G.turned / Q);
+  G.turned = Math.min(Math.PI * 2, G.turned + d);
+  const now = Math.floor(G.turned / Q);
+  if (now > before) { gachaSound("click"); $("knobHint").textContent = `ガチャッ（${now}/4）`; }
+  $("knobRot").setAttribute("transform", `rotate(${G.turned * 180 / Math.PI})`);
+  if (G.turned >= Math.PI * 2 - 1e-6) { G.dragging = false; dropCapsule(); }
+}
 $("knob").addEventListener("pointerdown", e => {
   if (G.stage !== "turn") return;
-  G.dragging = true; G.lastAng = knobAngle(e); $("knob").setPointerCapture(e.pointerId); $("knob").style.cursor = "grabbing";
+  G.dragging = true; G.moved = 0; G.lastAng = knobAngle(e); $("knob").setPointerCapture(e.pointerId); $("knob").style.cursor = "grabbing";
 });
 $("knob").addEventListener("pointermove", e => {
   if (!G.dragging || G.stage !== "turn") return;
   const a = knobAngle(e); let d = a - G.lastAng;
   if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2;
-  G.lastAng = a;
-  if (d <= 0) return;                                  // 逆には回らない
-  const before = Math.floor(G.turned / (Math.PI / 2));
-  G.turned += d;
-  if (Math.floor(G.turned / (Math.PI / 2)) > before) gachaSound("click");   // 90°ごとにガチャッ
-  $("knobRot").setAttribute("transform", `rotate(${G.turned * 180 / Math.PI})`);
-  if (G.turned >= Math.PI * 2) { G.dragging = false; dropCapsule(); }
+  G.lastAng = a; G.moved += Math.abs(d);
+  knobAdd(Math.abs(d));
 });
-$("knob").addEventListener("pointerup", () => { G.dragging = false; $("knob").style.cursor = ""; });
+$("knob").addEventListener("pointerup", () => {
+  const tap = G.dragging && G.moved < 0.3;   // ほとんど動かさずに離した＝押した
+  G.dragging = false; $("knob").style.cursor = "";
+  if (tap && G.stage === "turn") knobAdd(Math.PI / 2 - (G.turned % (Math.PI / 2)));
+});
 
 function dropCapsule() {
   G.stage = "dropped"; $("knob").classList.add("off"); $("knobHint").textContent = "";
@@ -1520,6 +1596,76 @@ function rouPayout(n, label, done) {
   one();
 }
 
+/* ---- おばちゃんの一言（日替わり）：季節・曜日に合うものから、その日の日付で1つ選ぶ ---- */
+const OBA_LINES = [
+  ["any", "手ぇ洗ってから触りな。……洗ってないだろ、その顔は。"],
+  ["any", "きなこ棒の当たり、きのうはけんじが3本続けて当てたよ。あの子は持ってるねえ。"],
+  ["any", "店の前に自転車倒しっぱなしにするんじゃないよ。"],
+  ["any", "10円玉、裏返してごらん。昭和何年って書いてある？……あんたより年上だね、それ。"],
+  ["any", "100円あるからって、いっぺんに使うもんじゃないよ。"],
+  ["any", "この前、知らない子が棚のガムを数えてたよ。数えたって増えやしないのにねえ。"],
+  ["any", "メンコの角、折り曲げるんじゃないよ。売りもんなんだから。"],
+  ["any", "うちの父ちゃんの子どもの頃はね、1円でアメが買えたんだってさ。"],
+  ["any", "あんた、また背が伸びたかい。上の棚に手が届いても、悪さするんじゃないよ。"],
+  ["any", "マサルくんの兄ちゃん、きょうも来てたよ。中学生になっても来るんだねえ。"],
+  ["any", "くじはね、引く前がいちばん楽しいんだよ。"],
+  ["any", "ほら、そこ。ベーゴマ落ちてるよ。だれのだい。"],
+  ["any", "消しゴムのカス、店の前に捨ててくんじゃないよ。"],
+  ["any", "計算ドリルやったのかい。……顔に書いてあるよ、やってないって。"],
+  ["any", "迷ったら、いつものにしな。いつものがいちばんうまいんだから。"],
+  ["any", "おつり、ちゃんと数えな。数えない人から損するんだよ。"],
+  ["winter", "手がかじかんで10円玉つまめないのかい。ほら、ストーブにあたっていきな。"],
+  ["winter", "ストーブの上のやかん、さわるんじゃないよ。"],
+  ["winter", "霜柱ふみながら来たのかい。そんなに楽しいかねえ。"],
+  ["winter", "鼻水。……ほら、ちり紙。"],
+  ["winter", "日が短くなったねえ。チャイムが鳴る前に、もう暗いよ。"],
+  ["winter", "手ぶくろ片っぽ、また落としてったろ。レジの横に置いてあるよ。"],
+  ["winter", "アイスの箱は冬はお休み。春まで待ちな。"],
+  ["fuyu", "冬休みかい。宿題は最後の日にまとめてやるクチだろ、あんた。"],
+  ["fuyu", "お年玉、もう皮算用してるんじゃないだろうね。"],
+  ["fuyu", "大掃除、手伝わなくていいのかい。お母さんに怒られるよ。"],
+  ["fuyu", "年越しそば、うちは天ぷらのせるんだよ。あんたんとこは？"],
+  ["fuyu", "正月に向けて凧を入れたよ。上がるかどうかは、あんたの腕しだいだね。"],
+  ["sat", "土曜は早いねえ。お昼、ちゃんと食べてきたかい。"],
+  ["sun", "日曜はお父さんたちがタバコ買いに来るんだよ。子どもはすみっこにいな。"],
+];
+function obaLine() {
+  const winter = [12, 1, 2].includes(SH.m);
+  const tags = ["any"].concat(winter ? ["winter"] : [], DK === "fuyu" ? ["fuyu"] : [], DK === "sat" ? ["sat"] : [], DK === "sun" ? ["sun"] : []);
+  const special = OBA_LINES.filter(l => l[0] !== "any" && tags.includes(l[0])), all = OBA_LINES.filter(l => tags.includes(l[0]));
+  const seed = SH.m * 37 + SH.d * 11 + (TODAY.getFullYear() % 7);
+  const pool = special.length && seed % 2 === 0 ? special : all;   // 2日に1日くらいは、季節・曜日のもの
+  return pool[seed % pool.length][1];
+}
+
+/* ---- おばちゃんのスタンプカード（1日1回、店に入るとハンコ。10個でメダル5枚。夢の中では押されない） ---- */
+const STAMP_MAX = 10, STAMP_PRIZE = 5;
+function stampToday(done) {
+  if (DREAM || S.stampDate === ymd(TODAY)) return done();
+  S.stampDate = ymd(TODAY); S.stamps = (S.stamps || 0) + 1; S.stampedToday = S.stamps;
+  const first = S.stamps === 1 && !S.stampCards;
+  const full = S.stamps >= STAMP_MAX;
+  const lines = [
+    ...(first ? [{ who: "おばちゃん", t: "そうだ、{name}。これあげる。うちのスタンプカード。" }, { who: "おばちゃん", t: "来るたびにハンコひとつ。10個たまったら、メダル5枚あげるよ。……毎日来なって意味じゃないからね。" }]
+      : [{ who: "おばちゃん", t: "はい、カード出しな。……ポン、と。" }]),
+    ...(full ? [{ who: "おばちゃん", t: "あら、いっぱいになったね。はい、メダル5枚。新しいカードね。" }] : []),
+  ];
+  showStampCard(lines, () => {
+    if (full) { S.medals = (S.medals || 0) + STAMP_PRIZE; S.stamps = 0; S.stampCards = (S.stampCards || 0) + 1; S.stampFullToday = true; hud(); }
+    done();
+  });
+}
+function showStampCard(lines, done) {
+  let cells = "";
+  for (let i = 1; i <= STAMP_MAX; i++) {
+    const on = i <= S.stamps, isNew = i === S.stamps;
+    cells += `<div class="sc${on ? " on" : ""}${isNew ? " new" : ""}"><span class="no">${i}</span>${on ? "<b>駄</b>" : ""}</div>`;
+  }
+  $("ledger").innerHTML = `<div class="stampcard"><div class="st">だがしや　スタンプカード</div><div class="sn">なまえ　${S.name}</div><div class="grid">${cells}</div><div class="sf">10こたまったら　メダル5まい</div></div>`;
+  $("ledger").style.display = "flex";
+  say(lines, () => { $("ledger").style.display = "none"; done && done(); });
+}
+
 /* ---- おばちゃんのメダル預かり帳 ---- */
 function azukeSet(n) {
   if (n !== S.azuke) { S.azukeLog = (S.azukeLog || []).concat(S.azuke || 0).filter(v => v > 0).slice(-3); S.azuke = Math.max(0, n); }
@@ -1608,14 +1754,40 @@ function goHomeEarly() {
   hideShopUI(); $("bbtns").style.display = "none"; $("bg").style.display = "block"; bgm(null);
   say([{ t: "まだチャイムは鳴っていないけど、今日はもう帰ることにした。" }, { t: "ランドセルをゆすりながら、夕焼けの道を歩いて帰った。" }], showDiary);
 }
+// あしたの予告（日記の最後の1行）：行事 → スタンプ → 銀玉鉄砲 → マサルの順に、あるものを1つ
+const EVENTS = [
+  { m: 12, d: 24, t: "クリスマス・イブ", ahead: "あしたはクリスマス・イブ。駄菓子屋の軒下に、お菓子のブーツが吊るされるらしい。" },
+  { m: 12, d: 25, t: "冬休みのはじまり", ahead: "あしたから冬休み！ お昼ごはんのあとから、たっぷり遊べる。" },
+  { m: 1, d: 1, t: "お正月", ahead: "あしたはお正月。お年玉、いくらもらえるかな。" },
+];
+function showaOf(d) { const x = new Date(d); return showaDay(x); }
+function tomorrowTeaser() {
+  const t = new Date(TODAY); t.setDate(t.getDate() + 1); const n = showaOf(t);
+  const ev = EVENTS.find(e => e.m === n.m && e.d === n.d);
+  if (ev) return "★ " + ev.ahead;
+  const left = STAMP_MAX - (S.stamps || 0);
+  if (S.stamps && left <= 3) return `★ スタンプカード、あと${left}個でメダル5枚。あしたも行かなきゃ。`;
+  const tot = (S.medals || 0) + (S.azuke || 0);
+  if (tot >= 10 && !(S.prizes || []).includes("gindama")) return `★ 銀玉鉄砲まで、あと${Math.max(0, 40 - tot)}枚。`;
+  const M = ["マサルが「あした、すげえウワサ持ってくからな」と言っていた。", "あしたは何が起きるかな。おばちゃん、なんて言うだろう。", "マサルが「あしたも勝負な！」と手をふっていた。"];
+  return "★ " + M[(n.m * 31 + n.d) % M.length];
+}
+// タイトル：このさきの行事（2週間以内）
+function upcomingEvents() {
+  const out = [];
+  for (let k = 1; k <= 14; k++) { const t = new Date(TODAY); t.setDate(t.getDate() + k); const n = showaOf(t); const ev = EVENTS.find(e => e.m === n.m && e.d === n.d); if (ev) out.push(`${n.m}/${n.d} ${ev.t}`); }
+  return out;
+}
 function showDiary() {
   ["bg", "battle", "hud", "msg", "panel"].forEach(id => $(id).style.display = "none");
   $("dDate").textContent = SH_LABEL;
   $("dName").textContent = `なまえ　${S.name}`;
   const L = [];
   if (S.day === 1) L.push("きょう、マサルが「今日のおれは負けねえ」と言って、消しゴム勝負をいどんできた。");
-  else if (S.battle) L.push((KIND === "sun" ? "日曜日だけど、" : KIND === "sat" ? "土曜の午後、" : "") + "きょうもマサルと消しゴム勝負をした。");
+  else if (S.battle) L.push((DK === "sun" ? "日曜日だけど、" : DK === "sat" ? "土曜の午後、" : DK === "fuyu" ? "冬休みの昼から、" : "") + "きょうもマサルと消しゴム勝負をした。");
   if (S.wentHome) L.push("きょうはチャイムより早く、家に帰った。");
+  if (S.boot) L.push((S.bootBank ? `ブタの貯金箱から${S.bootBank}円出して、` : "") + `駄菓子屋のお菓子のブーツを買った！ ${S.boot.items.join("、")}と、${S.boot.toy}が入っていた。`);
+  if (S.stampedToday) L.push(S.stampFullToday ? "おばちゃんのスタンプカードが10個たまって、メダルを5枚もらった！ 新しいカードになった。" : `おばちゃんのスタンプカードに、ハンコを押してもらった（${S.stampedToday}個目）。`);
   if (S.foundRed) L.push("消しゴムをぜんぶ取られたと思ったら、筆箱の底から赤いのが1つ出てきた。");
   if (S.eaten.length) L.push(`駄菓子屋で${S.eaten.join("と")}を食べた。`);
   if (S.bribe) L.push(`マサルが妙に強いので、${S.bribe}をあげてひみつを聞き出した。兄貴のまねで、ボールペンを改造していたのだ。ずるい。`);
@@ -1671,6 +1843,8 @@ function showDiary() {
   S.bank = (S.bank || 0) + S.money;
   if (S.medals) { const m = S.medals; azukeSet((S.azuke || 0) + m); S.medals = 0; L.push(`手もとのメダル${m}枚は、おばちゃんの預かり帳へ。「${S.name}　${S.azuke}まい」と書いてもらった。`); }
   if (S.money) L.push(`のこったお金は、ブタの貯金箱へ。チャリン。（貯金箱はぜんぶで${S.bank}円）`);
+  if (S.day === 1) L.push("帰りぎわ、おばちゃんが「また明日おいで。毎日ちがうことがあるんだから」と言った。");
+  L.push(`<span class="yokoku">${tomorrowTeaser()}</span>`);
   // セーブ：この日はおしまい
   S.lastDate = ymd(TODAY); S.lastBattle = S.battle;
   S.history.push({ date: ymd(TODAY), label: SH_LABEL, day: S.day, text: L.slice() });
