@@ -745,7 +745,7 @@ function buildHots() {
 function hideShopUI() { $("hotspots").style.display = "none"; $("leave").style.display = "none"; $("toGacha").style.display = "none"; }
 function shopIdle() {
   if (checkChime()) return;
-  setFace("normal");
+  setFace("normal"); $("bg").style.display = "block";   // どこから戻っても、店の絵を必ず出す
   $("hotspots").style.display = "block";
   setLeaveLabel(); $("leave").style.display = "block"; $("toGacha").style.display = "block";
   HOTS.forEach(h => { const d = document.querySelector(`#hotspots .hot[data-id="${h.id}"]`); if (d) d.style.display = !h.show || h.show() ? "block" : "none"; });
