@@ -955,7 +955,7 @@ function buyBoot() {
   const set = BOOT_SETS[Math.floor(Math.random() * BOOT_SETS.length)];
   S.boot = set; S.pocket.push(...set.items, set.toy);
   say([
-    { who: "おばちゃん", face: "normal", t: SH.d === 24 ? "はい、メリークリスマス。……ひとりで全部食べるんじゃないよ。" : "最後のひとつだよ。よかったねえ。" },
+    { who: "おばちゃん", face: "normal", t: SH.d === 24 ? "はい、メリークリスマス。……ひとりで全部食べるんじゃないよ。" : "クリスマスも今日でおしまいだね。売れ残ったら、おばちゃんがひとりで食べるとこだったよ。" },
     { t: set.line },
     { t: `中身：${set.items.join("、")}、それと${set.toy}。全部ポケットにつめこんだ。` },
   ], gachaIdle);
