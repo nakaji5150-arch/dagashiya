@@ -1233,7 +1233,13 @@ function sbStep() {
   if (B.y < 40 && B.x > 370 && B.vy < 0) return sbEnd("away");      // 店のテントの上に乗った
   if (B.x > 1300) return sbEnd("stop");
   if (B.x < -20) return sbEnd("stop");
-  if (Math.abs(B.vx) < .08 && Math.abs(B.vy) < .6 && B.y > P.FLOOR - P.R - 1) return sbEnd(B.x > P.TX0 && B.x < P.TX1 ? "under" : "stop");
+  // 止まったかどうか：床の上だけでなく、縁台の天板の上でも判定する。
+  // はずみがなくなって転がっているだけなら、転がり抵抗で早めに止める（天板の上でいつまでもゆっくり動き続けていた）
+  const onFloor = B.y > P.FLOOR - P.R - 1, onTop = inX && Math.abs(B.y - (P.TOP - P.R)) < 1.5;
+  if ((onFloor || onTop) && Math.abs(B.vy) < 1.2) {
+    B.vx *= 0.985; B.s *= 0.985;
+    if (Math.abs(B.vx) < .25) return sbEnd(onTop ? "top" : B.x > P.TX0 && B.x < P.TX1 ? "under" : "stop");
+  }
   if (B.t > 1500) return sbEnd("stop");
 }
 function sbEnd(r) {
@@ -1281,6 +1287,8 @@ function sbEnd(r) {
          { t: "おばちゃんが竹ぼうきで、テントの上からつつき落としてくれた。" }]
       : [{ t: "またテントの上だ……。" },
          { who: "おばちゃん", face: "mienuku", t: "{name}！ 今度乗っけたら、ボールは店であずかるからね！" }];
+  } else if (r === "top") {
+    L = [{ t: "ボールは縁台の上にのっかって、ころころ止まった。……台の上から拾う。" }];
   } else if (r === "under") {
     L = [{ t: "ボールは台の下で力つきて、ころころ止まった。……はいつくばって取りにいく。" }];
   } else {
