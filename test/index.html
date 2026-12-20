@@ -1002,7 +1002,7 @@ $("slot").onclick = () => {
   $("slot").querySelector(".lbl").innerHTML = `10円玉を<br>入れる（${G.coins}/2）`;
   if (G.coins === 2) {
     G.stage = "turn"; spend(0, 5); $("slot").classList.add("done"); $("knob").classList.remove("off");
-    $("knobHint").textContent = "ハンドルをつかんで、ぐるっと1回まわす"; $("gClose").style.display = "none";
+    $("knobHint").textContent = "ハンドルを押すか、つかんでまわす（ガチャッ、が4回）"; $("gClose").style.display = "none";
   }
 };
 // ハンドルを回す（ドラッグで角度を足していく。時計回りだけ数える）
@@ -1010,23 +1010,31 @@ function knobAngle(e) {
   const r = $("knob").getBoundingClientRect();
   return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2));
 }
+// 回し方は2通り：ハンドルを押すたびに90°（4回で1周）／つかんでまわす（どちら向きでも数える）
+function knobAdd(d) {
+  const Q = Math.PI / 2, before = Math.floor(G.turned / Q);
+  G.turned = Math.min(Math.PI * 2, G.turned + d);
+  const now = Math.floor(G.turned / Q);
+  if (now > before) { gachaSound("click"); $("knobHint").textContent = `ガチャッ（${now}/4）`; }
+  $("knobRot").setAttribute("transform", `rotate(${G.turned * 180 / Math.PI})`);
+  if (G.turned >= Math.PI * 2 - 1e-6) { G.dragging = false; dropCapsule(); }
+}
 $("knob").addEventListener("pointerdown", e => {
   if (G.stage !== "turn") return;
-  G.dragging = true; G.lastAng = knobAngle(e); $("knob").setPointerCapture(e.pointerId); $("knob").style.cursor = "grabbing";
+  G.dragging = true; G.moved = 0; G.lastAng = knobAngle(e); $("knob").setPointerCapture(e.pointerId); $("knob").style.cursor = "grabbing";
 });
 $("knob").addEventListener("pointermove", e => {
   if (!G.dragging || G.stage !== "turn") return;
   const a = knobAngle(e); let d = a - G.lastAng;
   if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2;
-  G.lastAng = a;
-  if (d <= 0) return;                                  // 逆には回らない
-  const before = Math.floor(G.turned / (Math.PI / 2));
-  G.turned += d;
-  if (Math.floor(G.turned / (Math.PI / 2)) > before) gachaSound("click");   // 90°ごとにガチャッ
-  $("knobRot").setAttribute("transform", `rotate(${G.turned * 180 / Math.PI})`);
-  if (G.turned >= Math.PI * 2) { G.dragging = false; dropCapsule(); }
+  G.lastAng = a; G.moved += Math.abs(d);
+  knobAdd(Math.abs(d));
 });
-$("knob").addEventListener("pointerup", () => { G.dragging = false; $("knob").style.cursor = ""; });
+$("knob").addEventListener("pointerup", () => {
+  const tap = G.dragging && G.moved < 0.3;   // ほとんど動かさずに離した＝押した
+  G.dragging = false; $("knob").style.cursor = "";
+  if (tap && G.stage === "turn") knobAdd(Math.PI / 2 - (G.turned % (Math.PI / 2)));
+});
 
 function dropCapsule() {
   G.stage = "dropped"; $("knob").classList.add("off"); $("knobHint").textContent = "";
