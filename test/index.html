@@ -555,6 +555,10 @@ const KIND = SH.w === 0 ? "sun" : SH.w === 6 ? "sat" : "week";
 const FUYU = (SH.m === 12 && SH.d >= 24) || (SH.m === 1 && SH.d <= 7);
 const XMAS = SH.m === 12 && (SH.d === 24 || SH.d === 25);
 const DK = FUYU && KIND !== "sun" ? "fuyu" : KIND;
+const SHOGATSU = SH.m === 1 && SH.d <= 3;
+// 店の中の曲：クリスマス（12/24・25）とお正月（1/1〜3）は季節版に差し替える
+if (XMAS) MUSIC.mise = "../audio/dagashi_04_xmas_loop.flac";
+if (SHOGATSU) MUSIC.mise = "../audio/dagashi_05_shogatsu_loop.flac";
 const SH_LABEL = `昭和53年 ${SH.m}月${SH.d}日（${WD[SH.w]}）`;
 function titleInit() {
   $("tDate").textContent = SH_LABEL;
