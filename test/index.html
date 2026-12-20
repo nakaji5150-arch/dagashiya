@@ -513,7 +513,9 @@ document.addEventListener("contextmenu", e => e.preventDefault());
    ・パソコンのファイルを直接開いたとき（file://）は audio 要素でループ
    ========================================================= */
 const MUSIC = { mise: "../audio/dagashi_01_mise_loop.flac", shoubu: "../audio/dagashi_02_shoubu_loop.flac", chime: "../audio/dagashi_03_yuyake_chime.mp3" };
-const BGM = { on: true, vol: 0.5, ac: null, out: null, bufs: {}, cur: null, want: null, node: null, el: null };
+// 音あり・なしは、セーブとは別に覚えておく（翌日以降も、夢の日でも引きつぐ）
+const SND_KEY = "dagashiya_sound";
+const BGM = { on: (() => { try { return localStorage.getItem(SND_KEY) !== "off"; } catch (e) { return true; } })(), vol: 0.5, ac: null, out: null, bufs: {}, cur: null, want: null, node: null, el: null };
 function bgmInit() {
   try {
     BGM.ac = knockSound.ac || (knockSound.ac = new (window.AudioContext || window.webkitAudioContext)());
@@ -549,8 +551,11 @@ async function bgm(name) {
     const el = new Audio(MUSIC[name]); el.loop = true; el.volume = BGM.vol; el.play().catch(() => {}); BGM.el = el;
   }
 }
+function sndBtnShow() { $("sndBtn").classList.toggle("off", !BGM.on); $("sndBtn").textContent = BGM.on ? "♪ 音あり" : "♪ 音なし"; }
+sndBtnShow();
 $("sndBtn").onclick = () => {
-  BGM.on = !BGM.on; $("sndBtn").classList.toggle("off", !BGM.on); $("sndBtn").textContent = BGM.on ? "♪ 音あり" : "♪ 音なし";
+  BGM.on = !BGM.on; sndBtnShow();
+  try { localStorage.setItem(SND_KEY, BGM.on ? "on" : "off"); } catch (e) {}
   if (!BGM.on) { bgmStop(); BGM.cur = null; } else { bgmInit(); const w = BGM.want; BGM.cur = null; bgm(w); }
 };
 
@@ -1208,7 +1213,7 @@ sbcv.addEventListener("pointerup", () => {
 });
 // 床ではねたとき（s＝回転×半径。接点の速さ v＋s が逆向きになり、接点まわりの角運動量が保たれる）
 function sbBounce(v, s) { const A = SB.A, v2 = ((1 - A) * v - 2 * A * s) / (1 + A), s2 = (-2 * v + (A - 1) * s) / (1 + A); return [v2 * SB.LOSS, s2 * SB.LOSS]; }
-function sbBoing(vy) { try { const ac = knockSound.ac || (knockSound.ac = new (window.AudioContext || window.webkitAudioContext)()); const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+function sbBoing(vy) { if (!BGM.on) return; try { const ac = knockSound.ac || (knockSound.ac = new (window.AudioContext || window.webkitAudioContext)()); const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
   o.type = "sine"; o.frequency.setValueAtTime(260 + Math.min(Math.abs(vy), 20) * 25, t); o.frequency.exponentialRampToValueAtTime(140, t + .12);
   g.gain.setValueAtTime(Math.min(.35, Math.abs(vy) * .03), t); g.gain.exponentialRampToValueAtTime(.001, t + .15); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .16); } catch (e) {} }
 function sbStep() {
@@ -1353,6 +1358,7 @@ function sbDraw() {
 }
 
 function gachaSound(kind) {
+  if (!BGM.on) return;   // 「音なし」のときは効果音も鳴らさない
   try {
     const ac = knockSound.ac || (knockSound.ac = new (window.AudioContext || window.webkitAudioContext)());
     const t = ac.currentTime;
@@ -2254,6 +2260,7 @@ function shoot(car, a, v) {
   knockSound(bachin);
 }
 function knockSound(strong) {
+  if (!BGM.on) return;
   try {
     const ac = knockSound.ac || (knockSound.ac = new (window.AudioContext || window.webkitAudioContext)());
     const len = strong ? 0.09 : 0.04, buf = ac.createBuffer(1, ac.sampleRate * len, ac.sampleRate), d = buf.getChannelData(0);
