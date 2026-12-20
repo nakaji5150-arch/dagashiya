@@ -990,7 +990,7 @@ function openGachaUI(kind) {
     ? Object.keys(BALLS).map(k => `<img src="${ballDataURL(k)}" alt="" style="height:70%">`).join("") + `<span class="q">？</span>`
     : `<img src="../images/car_red.png" alt=""><img src="../images/car_yellow.png" alt=""><img src="../images/car_green.png" alt=""><span class="q">？</span>`;
   $("gUI").style.display = "block"; $("prize").style.display = "none";
-  $("capsule").className = ""; $("slot").classList.remove("done");
+  $("capsule").className = ""; $("capsule").style.display = ""; $("slot").classList.remove("done");   // 前の回で隠したカプセルを元に戻す
   $("knob").classList.add("off"); $("knobRot").setAttribute("transform", "rotate(0)");
   $("gClose").style.display = "flex";
   $("knobHint").textContent = S.money < 20 ? "お金が足りない……" : "まず10円玉を2枚入れる";
