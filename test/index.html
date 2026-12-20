@@ -352,6 +352,7 @@
         <div class="rule1">出陣から15の国を攻めて、天下統一をめざす。<button class="howto" id="kHow">あそびかた</button></div>
         <div class="rule" id="kRule" style="display:none">左のルーレットは<b>数字（1〜3）</b>、右は<b>絵がら</b>。<br><b>姫</b>：数字のぶん進む　<b>殿</b>：数字の2倍進む<br><b>坊主</b>：数字のぶん戻る（出陣より後ろは負け）　<b>ドクロ</b>：その場で負け<br>3国目から、まわす前に<b>「ここでやめる」</b>で、取った国の数に応じてメダルがもらえる。<br>天下統一すると<b>引換券</b>。おばちゃんが特別な景品と取りかえてくれる。</div>
         <div class="row2" id="kStart"><button class="btn" id="kCoin10">10円玉で始める</button><button class="btn" id="kCoin">メダルで始める</button></div>
+        <button class="btn" id="kBank" style="justify-content:center">おばちゃんに預けたメダルを出してもらう</button>
         <div class="row2" id="kPlay" style="display:none"><button class="btn go" id="kSpin">まわす</button><button class="btn" id="kQuit">ここでやめる</button></div>
         <div id="kSay"></div>
         <div class="row2 back"><button class="btn" id="kToMise">店先にもどる</button><button class="btn" id="kToShop">店の中へ</button></div>
@@ -1712,6 +1713,9 @@ function kuniRefresh() {
   $("kCoin10").disabled = !can || S.money < 10;
   $("kCoin").disabled = !can || !(S.medals > 0);
   $("kCoin").textContent = `メダルで始める（${S.medals || 0}枚）`;
+  $("kBank").style.display = KU.stage === "coin" && S.azuke > 0 ? "flex" : "none";
+  $("kBank").textContent = `おばちゃんに預けたメダルを出してもらう（${S.azuke || 0}枚）`;
+  $("kBank").disabled = KU.busy;
   $("kSpin").disabled = KU.busy;
   $("kQuit").disabled = KU.busy || !KUNI_PAY[KU.pos];
   $("kQuit").textContent = KU.pos > 0 ? `ここでやめる（メダル${KUNI_PAY[KU.pos]}枚）` : "ここでやめる";
@@ -1743,6 +1747,20 @@ $("kToShop").onclick = () => {
   if (KU.busy || KU.stage === "play") return;
   $("kUI").style.display = "none"; $("gacha").style.display = "none"; $("bg").style.display = "block";
   say([{ who: "おばちゃん", face: "normal", t: "おかえり。" }], shopIdle);
+};
+$("kBank").onclick = () => {
+  if (KU.busy || KU.stage !== "coin" || !(S.azuke > 0)) return;
+  $("kUI").style.display = "none"; $("gacha").style.display = "none"; $("bg").style.display = "block";
+  const n = S.azuke;
+  showLedger([
+    { who: "おばちゃん", face: "normal", t: "メダルかい。ちょっと待ってな。" },
+    { t: "おばちゃんはレジの横から、角のすり切れたノートを出して、指でなぞった。" },
+    { who: "おばちゃん", t: `……{name}、${n}枚ね。はい。天下、とってきな。` },
+  ], () => {
+    S.medals = (S.medals || 0) + n; azukeSet(0); hud();
+    $("bg").style.display = "none"; $("gacha").style.display = "block"; $("kUI").style.display = "flex";
+    kuniSay(`おばちゃんから、メダルを${n}枚出してもらった。`); kuniRefresh();
+  });
 };
 function kuniBegin(paid) {
   KU.paid = paid; KU.stage = "play"; KU.pos = 0; KU.li = KU.ri = null; gachaSound("coin");
