@@ -62,8 +62,8 @@
   #toGacha { position: absolute; left: 2%; bottom: 3%; z-index: 15; display: none; }
 
   /* ---- ガチャガチャ ---- */
-  #gacha { z-index: 20; display: none; background: #000 url("../images/gacha.jpg") center / cover no-repeat; }
-  #gacha.xmas { background-image: url("../images/gacha_xmas.jpg"); }   /* 12/24・25：ブーツとモール飾りの店先 */
+  #gacha { z-index: 20; display: none; background: #000 url("../images/gacha_kuni.jpg") center / cover no-repeat; }   /* 国盗り合戦の台がある店先 */
+  #gacha.xmas { background-image: url("../images/gacha_kuni_xmas.jpg"); }   /* 12/24・25：ブーツとモール飾りの店先 */
   #toBoot { position: absolute; left: 78.5%; top: 9%; width: 20.5%; height: 15%; display: none; }
   #gHot { position: absolute; }
   .hot.gside { animation: none; border-color: rgba(255,255,255,.35); }
@@ -140,6 +140,20 @@
   #rCtl .rule1 { font-size: 2.3vmin; color: #ffe9a8; display: flex; justify-content: space-between; align-items: center; gap: 1vmin; }
   #rCtl .howto { font: inherit; font-size: 1.9vmin; font-weight: 700; background: none; border: 2px solid #d9b77a; color: #ffe9a8; border-radius: 1vmin; padding: .3vmin 1vmin; cursor: pointer; white-space: nowrap; }
   #rCtl .row2.back { margin-top: auto; } #rCtl .row2.back .btn { font-size: 2.4vmin; background: #e9dcbc; }
+  /* ---- 国盗り合戦（店先の3台目） ---- */
+  #toKuni { position: absolute; left: 77.6%; top: 15.5%; width: 13.3%; height: 61%; display: none; padding: 0; }   /* 店先の絵の右端の赤い機械 */
+  #gacha.xmas #toKuni { top: 24%; height: 52.5%; }   /* クリスマス：上のブーツの吊るし（#toBoot）と重ならないように */
+  #kUI { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 128vmin; height: 88vmin; display: none; z-index: 25; gap: 2vmin; align-items: stretch; }
+  #kSvg { height: 100%; flex: none; filter: drop-shadow(0 2vmin 3vmin rgba(0,0,0,.6)); }
+  #kCtl { flex: 1; display: flex; flex-direction: column; gap: 1.4vmin; justify-content: center;
+    background: rgba(30,18,8,.9); border: .5vmin solid #d9b77a; border-radius: 2vmin; padding: 2.4vmin; }
+  #kCtl .rule { font-size: 2.1vmin; line-height: 1.55; color: #ffe9a8; }
+  #kCtl .rule1 { font-size: 2.3vmin; color: #ffe9a8; display: flex; justify-content: space-between; align-items: center; gap: 1vmin; }
+  #kCtl .howto { font: inherit; font-size: 1.9vmin; font-weight: 700; background: none; border: 2px solid #d9b77a; color: #ffe9a8; border-radius: 1vmin; padding: .3vmin 1vmin; cursor: pointer; white-space: nowrap; }
+  #kCtl .row2 { display: flex; gap: 1vmin; } #kCtl .row2 .btn { flex: 1; justify-content: center; font-size: 2.6vmin; padding: 1.2vmin; }
+  #kCtl .row2.back { margin-top: auto; } #kCtl .row2.back .btn { font-size: 2.4vmin; background: #e9dcbc; }
+  #kCtl .btn.go { background: #ffd75e; border-color: #c0281d; }
+  #kSay { min-height: 9vmin; font-size: 2.3vmin; line-height: 1.5; color: #fff4c2; }
 
   /* ---- おばちゃんの預かり帳 ---- */
   #ledger { z-index: 38; display: none; align-items: flex-start; justify-content: flex-start; padding: 5% 0 0 6%; background: rgba(0,0,0,.35); }
@@ -331,6 +345,19 @@
         <div class="row2 back"><button class="btn" id="rToMise">店先にもどる</button><button class="btn" id="rToShop">店の中へ</button></div>
       </div>
     </div>
+    <div id="toKuni" class="hot"><div class="tag">国盗り合戦</div></div>
+    <div id="kUI">
+      <svg id="kSvg" viewBox="0 0 640 1197"></svg>
+      <div id="kCtl">
+        <div class="rule1">出陣から15の国を攻めて、天下統一をめざす。<button class="howto" id="kHow">あそびかた</button></div>
+        <div class="rule" id="kRule" style="display:none">左のルーレットは<b>数字（1〜3）</b>、右は<b>絵がら</b>。<br><b>姫</b>：数字のぶん進む　<b>殿</b>：数字の2倍進む<br><b>坊主</b>：数字のぶん戻る（出陣より後ろは負け）　<b>ドクロ</b>：その場で負け<br>3国目から、まわす前に<b>「ここでやめる」</b>で、取った国の数に応じてメダルがもらえる。<br>天下統一すると<b>引換券</b>。おばちゃんが特別な景品と取りかえてくれる。</div>
+        <div class="row2" id="kStart"><button class="btn" id="kCoin10">10円玉で始める</button><button class="btn" id="kCoin">メダルで始める</button></div>
+        <button class="btn" id="kBank" style="justify-content:center">おばちゃんに預けたメダルを出してもらう</button>
+        <div class="row2" id="kPlay" style="display:none"><button class="btn go" id="kSpin">まわす</button><button class="btn" id="kQuit">ここでやめる</button></div>
+        <div id="kSay"></div>
+        <div class="row2 back"><button class="btn" id="kToMise">店先にもどる</button><button class="btn" id="kToShop">店の中へ</button></div>
+      </div>
+    </div>
     <div id="gUI">
       <button class="btn" id="gClose">×</button>
       <div class="card" id="gCard"></div>
@@ -433,6 +460,7 @@ const S = {
   battle: null,              // 'win' | 'lose' | 'selfout' | 'draw'
   // 10円ルーレット（その日のぶん）
   rou: { plays: 0, wins: 0, net: 0, bought: 0, stopped: false, gyakuToday: false },
+  kuni: { plays: 0, best: 0, medals: 0, yen: 0, tenka: 0, doku: 0 },   // 国盗り合戦（その日のぶん）
   rouPos: Math.floor(Math.random() * 12),   // 機械のランプがいま止まっている場所（だれかが遊んだあと）
   // 10円ルーレット（ずっと持ち越すもの）
   medals: 0,                 // 手もとのメダル（その日のうちだけ。帰るときはおばちゃんに預ける）
@@ -485,7 +513,9 @@ document.addEventListener("contextmenu", e => e.preventDefault());
    ・パソコンのファイルを直接開いたとき（file://）は audio 要素でループ
    ========================================================= */
 const MUSIC = { mise: "../audio/dagashi_01_mise_loop.flac", shoubu: "../audio/dagashi_02_shoubu_loop.flac", chime: "../audio/dagashi_03_yuyake_chime.mp3" };
-const BGM = { on: true, vol: 0.5, ac: null, out: null, bufs: {}, cur: null, want: null, node: null, el: null };
+// 音あり・なしは、セーブとは別に覚えておく（翌日以降も、夢の日でも引きつぐ）
+const SND_KEY = "dagashiya_sound";
+const BGM = { on: (() => { try { return localStorage.getItem(SND_KEY) !== "off"; } catch (e) { return true; } })(), vol: 0.5, ac: null, out: null, bufs: {}, cur: null, want: null, node: null, el: null };
 function bgmInit() {
   try {
     BGM.ac = knockSound.ac || (knockSound.ac = new (window.AudioContext || window.webkitAudioContext)());
@@ -521,8 +551,11 @@ async function bgm(name) {
     const el = new Audio(MUSIC[name]); el.loop = true; el.volume = BGM.vol; el.play().catch(() => {}); BGM.el = el;
   }
 }
+function sndBtnShow() { $("sndBtn").classList.toggle("off", !BGM.on); $("sndBtn").textContent = BGM.on ? "♪ 音あり" : "♪ 音なし"; }
+sndBtnShow();
 $("sndBtn").onclick = () => {
-  BGM.on = !BGM.on; $("sndBtn").classList.toggle("off", !BGM.on); $("sndBtn").textContent = BGM.on ? "♪ 音あり" : "♪ 音なし";
+  BGM.on = !BGM.on; sndBtnShow();
+  try { localStorage.setItem(SND_KEY, BGM.on ? "on" : "off"); } catch (e) {}
   if (!BGM.on) { bgmStop(); BGM.cur = null; } else { bgmInit(); const w = BGM.want; BGM.cur = null; bgm(w); }
 };
 
@@ -539,7 +572,7 @@ const OFFSET_KEY = TEST ? "dagashiya_test_devoffset" : "dagashiya_devoffset";
 const KEEP = ["name", "gender", "day", "bank", "lost", "lastBattle", "raceTold", "history", "lastDate",
   "cars", "car", "balls", "weighted", "staples", "pen", "secret", "sawWeight", "sbSpin", "sbBoom",
   "atari", "gotGold", "pocket", "raceReady", "seenGacha", "seenBallGacha", "sawLedger", "sbDemo", "todayStart",
-  "medals", "azuke", "azukeLog", "stamps", "stampDate", "stampCards", "prizes", "sawGlue", "glue", "glued", "rouPlays", "rouHintTold", "rouPredHits", "rouSecret", "rouGyaku", "seenRou"];
+  "medals", "azuke", "azukeLog", "stamps", "stampDate", "stampCards", "prizes", "sawGlue", "glue", "glued", "rouPlays", "rouHintTold", "rouPredHits", "rouSecret", "rouGyaku", "seenRou", "seenKuni", "kuniTickets", "kuniTenka"];
 let DREAM = false;   // 夢の中の放課後（遊び終えた日の2回目以降。記録に残らない）
 const DEV = TEST || /[?&]dev\b/.test(location.search);    // 開発用ボタン：テスト版では常に、本番ではURLの最後に ?dev をつけると出る
 function devOffset() { try { return +localStorage.getItem(OFFSET_KEY) || 0; } catch (e) { return 0; } }
@@ -737,7 +770,7 @@ const HOTS = [
   { id: "kuji",    label: "ひもくじ 20円", x: 53, y: 1,  w: 10, h: 28, top: true, go: () => openKuji() },
   { id: "pen",     label: "文房具のたな",   x: 75, y: 46, w: 21, h: 28, go: () => openPen() },
   // おばちゃんの後ろの棚：メダルを持っているときだけ光る
-  { id: "keihin",  label: "景品の棚（メダル）", x: 58, y: 33, w: 13, h: 15, go: () => openPrizes(), show: () => S.medals > 0 || S.azuke > 0 || (S.prizes || []).length },
+  { id: "keihin",  label: "景品の棚（メダル）", x: 58, y: 33, w: 13, h: 15, go: () => openPrizes(), show: () => S.medals > 0 || S.azuke > 0 || (S.prizes || []).length || S.kuniTickets > 0 },
 ];
 function buildHots() {
   const box = $("hotspots"); box.innerHTML = "";
@@ -885,6 +918,7 @@ $("toGacha").onclick = () => {
     $("toRou").style.display = "block"; $("toRou").classList.add("disabled");
     say([{ t: "店先に、ガチャガチャが3台ならんでいる。まん中のがスーパーカー消しゴムだ。" },
          { t: "その横には、背の高い青い機械。10円ルーレットだ。" },
+         { t: "そのまた横に、赤い機械。地図の絵がかいてある。……国盗り合戦だ。" },
          { t: "（光っている機械を押すと、回せる。）" }], gachaIdle);
   }
 };
@@ -896,9 +930,10 @@ function gachaIdle() {
   $("toSB").style.display = S.balls.length ? "flex" : "none";
   $("toRou").style.display = "block"; $("toRou").classList.remove("disabled");
   $("toBoot").style.display = XMAS && !S.bootToday ? "block" : "none";
-  $("gUI").style.display = "none"; $("rUI").style.display = "none";
+  $("toKuni").style.display = "block";
+  $("gUI").style.display = "none"; $("rUI").style.display = "none"; $("kUI").style.display = "none";
 }
-function gachaHideIdle() { ["gHot", "gHotL", "gHotR", "gBack", "gShake", "toSB", "toRou", "toBoot"].forEach(id => $(id).style.display = "none"); }
+function gachaHideIdle() { ["gHot", "gHotL", "gHotR", "gBack", "gShake", "toSB", "toRou", "toKuni", "toBoot"].forEach(id => $(id).style.display = "none"); }
 /* ---- クリスマスのお菓子のブーツ（12/24・25だけ。300円。この日だけ貯金箱から出してこられる） ---- */
 if (XMAS) $("gacha").classList.add("xmas");
 const BOOT = 300;
@@ -927,7 +962,7 @@ function buyBoot() {
   const set = BOOT_SETS[Math.floor(Math.random() * BOOT_SETS.length)];
   S.boot = set; S.pocket.push(...set.items, set.toy);
   say([
-    { who: "おばちゃん", face: "normal", t: SH.d === 24 ? "はい、メリークリスマス。……ひとりで全部食べるんじゃないよ。" : "最後のひとつだよ。よかったねえ。" },
+    { who: "おばちゃん", face: "normal", t: SH.d === 24 ? "はい、メリークリスマス。……ひとりで全部食べるんじゃないよ。" : "クリスマスも今日でおしまいだね。売れ残ったら、おばちゃんがひとりで食べるとこだったよ。" },
     { t: set.line },
     { t: `中身：${set.items.join("、")}、それと${set.toy}。全部ポケットにつめこんだ。` },
   ], gachaIdle);
@@ -1178,7 +1213,7 @@ sbcv.addEventListener("pointerup", () => {
 });
 // 床ではねたとき（s＝回転×半径。接点の速さ v＋s が逆向きになり、接点まわりの角運動量が保たれる）
 function sbBounce(v, s) { const A = SB.A, v2 = ((1 - A) * v - 2 * A * s) / (1 + A), s2 = (-2 * v + (A - 1) * s) / (1 + A); return [v2 * SB.LOSS, s2 * SB.LOSS]; }
-function sbBoing(vy) { try { const ac = knockSound.ac || (knockSound.ac = new (window.AudioContext || window.webkitAudioContext)()); const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+function sbBoing(vy) { if (!BGM.on) return; try { const ac = knockSound.ac || (knockSound.ac = new (window.AudioContext || window.webkitAudioContext)()); const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
   o.type = "sine"; o.frequency.setValueAtTime(260 + Math.min(Math.abs(vy), 20) * 25, t); o.frequency.exponentialRampToValueAtTime(140, t + .12);
   g.gain.setValueAtTime(Math.min(.35, Math.abs(vy) * .03), t); g.gain.exponentialRampToValueAtTime(.001, t + .15); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .16); } catch (e) {} }
 function sbStep() {
@@ -1201,9 +1236,15 @@ function sbStep() {
   // 手元に戻ってきた
   if (B.x < P.HX + 60 && B.vx < 0 && B.fb > 0 && B.y > P.FLOOR - 120) return sbEnd(B.under ? "back" : B.touch ? "bounced" : "boomerang");
   if (B.y < 40 && B.x > 370 && B.vy < 0) return sbEnd("away");      // 店のテントの上に乗った
-  if (B.x > 1300) return sbEnd("stop");
+  if (B.x > 1300) return sbEnd(Math.random() < .5 ? "drain" : "far");   // 台を越えて遠くまで飛んだ：半分はどぶにはまる
   if (B.x < -20) return sbEnd("stop");
-  if (Math.abs(B.vx) < .08 && Math.abs(B.vy) < .6 && B.y > P.FLOOR - P.R - 1) return sbEnd(B.x > P.TX0 && B.x < P.TX1 ? "under" : "stop");
+  // 止まったかどうか：床の上だけでなく、縁台の天板の上でも判定する。
+  // はずみがなくなって転がっているだけなら、転がり抵抗で早めに止める（天板の上でいつまでもゆっくり動き続けていた）
+  const onFloor = B.y > P.FLOOR - P.R - 1, onTop = inX && Math.abs(B.y - (P.TOP - P.R)) < 1.5;
+  if ((onFloor || onTop) && Math.abs(B.vy) < 1.2) {
+    B.vx *= 0.985; B.s *= 0.985;
+    if (Math.abs(B.vx) < .25) return sbEnd(onTop ? "top" : B.x > P.TX0 && B.x < P.TX1 ? "under" : "stop");
+  }
   if (B.t > 1500) return sbEnd("stop");
 }
 function sbEnd(r) {
@@ -1251,10 +1292,14 @@ function sbEnd(r) {
          { t: "おばちゃんが竹ぼうきで、テントの上からつつき落としてくれた。" }]
       : [{ t: "またテントの上だ……。" },
          { who: "おばちゃん", face: "mienuku", t: "{name}！ 今度乗っけたら、ボールは店であずかるからね！" }];
+  } else if (r === "far") {
+    L = [{ t: "ボールは道の向こうまではねていった。……走って拾いにいった。" }];
+  } else if (r === "top") {
+    L = [{ t: "ボールは縁台の上にのっかって、ころころ止まった。……台の上から拾う。" }];
   } else if (r === "under") {
     L = [{ t: "ボールは台の下で力つきて、ころころ止まった。……はいつくばって取りにいく。" }];
   } else {
-    L = [{ t: "ボールは向こうへ転がっていった。……戻ってこない。" }];
+    L = [{ t: "ボールは転がって、少し先で止まった。……拾いにいく。" }];
   }
   // 2回うまくいかなかったら、回転のことを思い出す
   if (!S.sbSpin && S.sbThrows >= 3 && r !== "back") {
@@ -1313,6 +1358,7 @@ function sbDraw() {
 }
 
 function gachaSound(kind) {
+  if (!BGM.on) return;   // 「音なし」のときは効果音も鳴らさない
   try {
     const ac = knockSound.ac || (knockSound.ac = new (window.AudioContext || window.webkitAudioContext)());
     const t = ac.currentTime;
@@ -1391,6 +1437,19 @@ function openPrizes() {
         say([{ who: "おばちゃん", t: p.id === "gindama" ? "あらま、貯めたねえ。……人に向けて撃つんじゃないよ。約束だよ。" : "はいよ、メダル" + p.m + "枚ね。" }, { t: p.line }],
           () => (S.medals || 0) + (S.azuke || 0) >= 3 ? openPrizes() : shopIdle());
       } })),
+    ...((S.kuniTickets || 0) > 0 ? [{ label: has("shiro") ? "国盗りの引換券をメダルに" : "国盗りの引換券で、特別な景品", cost: `引換券${S.kuniTickets}枚`,
+      go: () => {
+        close(); S.kuniTickets--;
+        if (!has("shiro")) {
+          S.prizes = (S.prizes || []).concat("shiro"); (S.rou.got = S.rou.got || []).push("お城のプラモデル"); S.pocket.push("お城のプラモデル"); hud();
+          say([{ who: "おばちゃん", t: "引換券かい。……はいはい、天下統一のご褒美ね。" },
+               { t: "おばちゃんは棚のいちばん奥から、ほこりをかぶった箱を出してきた。お城のプラモデルだ！ 箱の天守閣が、金色にかがやいている。" },
+               { who: "おばちゃん", t: "これ、ずっと売れ残ってたんだよ。……じゃなくて、とっておきだよ。" }], openPrizes);
+        } else {
+          S.medals = (S.medals || 0) + 15; hud();
+          say([{ who: "おばちゃん", t: "プラモデルはもう渡したろ。かわりにメダル15枚ね。" }], openPrizes);
+        }
+      } }] : []),
     { label: "預かり帳を見せてもらう", go: () => { close(); showLedger([{ who: "おばちゃん", t: "見るだけだよ。ほかの子の名前、言いふらすんじゃないよ。" }], openPrizes); } },
     { label: "おわる", cancel: true, go: () => { close(); say([{ who: "おばちゃん", t: (S.medals || 0) ? `手もとのメダル${S.medals}枚は、帰るときに預かり帳につけとくからね。` : "またおいで。" }], shopIdle); } },
   ]);
@@ -1596,6 +1655,234 @@ function rouPayout(n, label, done) {
   one();
 }
 
+/* ---- 国盗り合戦：左のルーレットが数字（1〜3）、右が絵がら（姫・殿・坊主・ドクロ）。15国進めば天下統一 ---- */
+// 機械の絵（images/kunitori.jpg、640×1197）の上に、ランプの光と文字を重ねる
+const KM = {
+  path: [[87,552],[157,520],[232,513],[290,495],[250,450],[190,393],[250,366],[328,368],[406,370],[484,317],[431,278],[356,270],[304,238],[388,185],[444,174],[490,143]],
+  left:  [[177,676],[241,712],[241,789],[177,825],[114,789],[113,711]],
+  right: [[459,679],[523,712],[523,789],[459,826],[394,789],[395,712]],
+  btn: [[167,947,31],[378,947,41]], slot: [[533,934],[533,1027]],
+};
+const KUNI_GOAL = 15;
+const KUNI_NUM = [1, 2, 3, 1, 2, 3];                                  // 左のルーレットのランプ
+const KUNI_PIC = ["hime", "bozu", "tono", "hime", "doku", "bozu"];    // 右のルーレットのランプ
+const KUNI_P = { hime: .35, tono: .10, bozu: .35, doku: .20 };        // 絵がらの出やすさ（機械のクセ）
+const KUNI_PIC_T = { hime: "姫", tono: "殿", bozu: "坊主", doku: "ドクロ" };
+// やめたときのメダル（取った国の数ごと）。シミュレーションで調整：上手にやめれば戻りは9割5分、ゴールまで突っこむと6割5分、天下統一は約23回に1回
+const KUNI_PAY = [0, 0, 0, 1, 2, 2, 2, 3, 4, 5, 6, 7, 8, 10, 12];
+const KU = { stage: "coin", pos: 0, li: null, ri: null, busy: false, paid: null, spinning: false };
+function kuniDraw() {
+  const P = KM.path, lit = "#ffd84a";
+  let h = `<defs>
+    <radialGradient id="kLit" cx="40%" cy="35%"><stop offset="0" stop-color="#fffbe0"/><stop offset=".55" stop-color="#ffe14a"/><stop offset="1" stop-color="#f08a00"/></radialGradient>
+    <radialGradient id="kTaken" cx="40%" cy="35%"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#e2523f"/></radialGradient>
+    <filter id="kGlow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="8"/></filter></defs>
+    <image href="../images/kunitori.jpg" x="0" y="0" width="640" height="1197"/>`;
+  // 地図の道：取った国は赤く、いまいる国は金色に光る。ゴールには「天下」
+  P.forEach(([x, y], i) => {
+    if (KU.stage !== "coin" && i > 0 && i < KU.pos) h += `<circle cx="${x}" cy="${y}" r="13" fill="url(#kTaken)" opacity=".9"/>`;
+  });
+  const [gx, gy] = P[KUNI_GOAL];
+  h += `<circle cx="${gx}" cy="${gy}" r="21" fill="none" stroke="#c8231b" stroke-width="4"/><text x="${gx}" y="${gy - 27}" text-anchor="middle" font-size="22" font-weight="700" fill="#c8231b" stroke="#fff4c2" stroke-width="4" paint-order="stroke">天下</text>`;
+  const [sx, sy] = P[0];
+  h += `<text x="${sx}" y="${sy + 40}" text-anchor="middle" font-size="18" font-weight="700" fill="#3a2510" stroke="#fff4c2" stroke-width="4" paint-order="stroke">出陣</text>`;
+  if (KU.stage !== "coin" || KU.pos > 0) {
+    const [x, y] = P[Math.min(KU.pos, KUNI_GOAL)];
+    h += `<circle cx="${x}" cy="${y}" r="28" fill="${lit}" opacity=".9" filter="url(#kGlow)"/><circle cx="${x}" cy="${y}" r="15" fill="url(#kLit)"/>`;
+  }
+  // 左右のルーレット：ランプの上に数字・絵がら。止まった（回っている）ランプが光る
+  const PIC_C = { hime: "#d63a7a", tono: "#b8860b", bozu: "#4a5a6a", doku: "#111" };
+  KM.left.forEach(([x, y], i) => {
+    if (KU.li === i) h += `<circle cx="${x}" cy="${y}" r="26" fill="${lit}" opacity=".95" filter="url(#kGlow)"/>`;
+    h += `<circle cx="${x}" cy="${y}" r="18" fill="${KU.li === i ? "url(#kLit)" : "#f4ead0"}" stroke="#9a8a6a" stroke-width="2"/>
+      <text x="${x}" y="${y + 9}" text-anchor="middle" font-size="26" font-weight="700" fill="#2b2b2b">${KUNI_NUM[i]}</text>`;
+  });
+  KM.right.forEach(([x, y], i) => {
+    const k = KUNI_PIC[i], t = KUNI_PIC_T[k];
+    if (KU.ri === i) h += `<circle cx="${x}" cy="${y}" r="28" fill="${lit}" opacity=".95" filter="url(#kGlow)"/>`;
+    h += `<circle cx="${x}" cy="${y}" r="21" fill="${KU.ri === i ? "url(#kLit)" : "#f4ead0"}" stroke="#9a8a6a" stroke-width="2"/>
+      <text x="${x}" y="${y + (t.length > 2 ? 5 : t.length > 1 ? 7 : 8)}" text-anchor="middle" font-size="${t.length > 2 ? 12 : t.length > 1 ? 16 : 23}" font-weight="700" fill="${PIC_C[k]}">${t}</text>`;
+  });
+  // 丸ボタン：左が「まわす」、右が「やめる」
+  const play = KU.stage === "play" && !KU.busy;
+  [["まわす", play], ["やめる", play && KUNI_PAY[KU.pos] > 0]].forEach(([t, on], i) => {
+    const [x, y, r] = KM.btn[i];
+    if (on) h += `<circle cx="${x}" cy="${y}" r="${r + 10}" fill="${lit}" opacity=".7" filter="url(#kGlow)"/>`;
+    h += `<text x="${x}" y="${y + 7}" text-anchor="middle" font-size="${r > 35 ? 21 : 18}" font-weight="700" fill="#5a2a10">${t}</text>`;
+  });
+  // 投入口の札（上が10円、下がメダル）
+  [["10円", 0, "yen"], ["メダル", 1, "medal"]].forEach(([t, j, k]) => {
+    const [x, y] = KM.slot[j];
+    const ready = KU.stage === "coin" && !KU.busy && (k === "yen" ? S.money >= 10 : S.medals > 0);
+    const inN = KU.stage !== "coin" && KU.paid === k;
+    if (ready || inN) h += `<rect x="${x - 22}" y="${y - 34}" width="44" height="68" rx="6" fill="${lit}" opacity="${inN ? .9 : .45}" filter="url(#kGlow)"/>`;
+    h += `<rect x="${x - 102}" y="${y - 15}" width="66" height="30" rx="4" fill="#f4ead0" stroke="#8d959c" stroke-width="3"/>
+      <text x="${x - 69}" y="${y + 7}" text-anchor="middle" font-size="${t.length > 2 ? 16 : 19}" font-weight="700" fill="#333">${t}</text>`;
+  });
+  $("kSvg").innerHTML = h;
+}
+function kuniSay(t) { $("kSay").innerHTML = t.replaceAll("{name}", S.name); }
+function kuniRefresh() {
+  const can = !KU.busy && S.time < CHIME;
+  $("kStart").style.display = KU.stage === "coin" ? "flex" : "none";
+  $("kPlay").style.display = KU.stage === "play" ? "flex" : "none";
+  $("kCoin10").disabled = !can || S.money < 10;
+  $("kCoin").disabled = !can || !(S.medals > 0);
+  $("kCoin").textContent = `メダルで始める（${S.medals || 0}枚）`;
+  $("kBank").style.display = KU.stage === "coin" && S.azuke > 0 ? "flex" : "none";
+  $("kBank").textContent = `おばちゃんに預けたメダルを出してもらう（${S.azuke || 0}枚）`;
+  $("kBank").disabled = KU.busy;
+  $("kSpin").disabled = KU.busy;
+  $("kQuit").disabled = KU.busy || !KUNI_PAY[KU.pos];
+  $("kQuit").textContent = KU.pos > 0 ? `ここでやめる（メダル${KUNI_PAY[KU.pos]}枚）` : "ここでやめる";
+  $("kToMise").disabled = $("kToShop").disabled = KU.busy || KU.stage === "play";
+  kuniDraw();
+}
+function kuniOpen() {
+  gachaHideIdle(); setFace("normal");
+  KU.stage = "coin"; KU.pos = 0; KU.li = KU.ri = null; KU.busy = false;
+  $("kUI").style.display = "flex";
+  kuniSay(S.money < 10 && !(S.medals > 0) ? "10円玉もメダルもない……。地図をながめるだけ。" : "ガラスの下の日本地図。左下から右上のお城まで、ランプがくねくね並んでいる。");
+  kuniRefresh();
+  if (!S.seenKuni) {
+    S.seenKuni = true;
+    say([
+      { t: "青いルーレットのとなりの、赤い機械。「国盗り合戦」だ。" },
+      { t: "上には日本地図。左下の出陣から、右上のお城まで、ランプが16個。" },
+      { t: "下に丸いルーレットが2つ。左は1・2・3の数字、右は姫・殿・坊主・ドクロの絵。" },
+      { t: "姫なら数字のぶん進む。殿なら2倍。坊主は戻される。ドクロは……その場で討ち死にだ。" },
+      { t: "まわす前なら、いつでもやめられる。取った国が多いほど、メダルがたくさん出る。お城まで行けば天下統一で、引換券がもらえるらしい。" },
+      { t: "……どこでやめるか。それが問題だ。" },
+    ]);
+  }
+}
+$("toKuni").onclick = () => { if ($("msg").style.display === "block") return; kuniOpen(); };
+$("kHow").onclick = () => { const r = $("kRule"); r.style.display = r.style.display === "none" ? "block" : "none"; };
+$("kToMise").onclick = () => { if (KU.busy || KU.stage === "play") return; $("kUI").style.display = "none"; gachaIdle(); };
+$("kToShop").onclick = () => {
+  if (KU.busy || KU.stage === "play") return;
+  $("kUI").style.display = "none"; $("gacha").style.display = "none"; $("bg").style.display = "block";
+  say([{ who: "おばちゃん", face: "normal", t: "おかえり。" }], shopIdle);
+};
+$("kBank").onclick = () => {
+  if (KU.busy || KU.stage !== "coin" || !(S.azuke > 0)) return;
+  $("kUI").style.display = "none"; $("gacha").style.display = "none"; $("bg").style.display = "block";
+  const n = S.azuke;
+  showLedger([
+    { who: "おばちゃん", face: "normal", t: "メダルかい。ちょっと待ってな。" },
+    { t: "おばちゃんはレジの横から、角のすり切れたノートを出して、指でなぞった。" },
+    { who: "おばちゃん", t: `……{name}、${n}枚ね。はい。天下、とってきな。` },
+  ], () => {
+    S.medals = (S.medals || 0) + n; azukeSet(0); hud();
+    $("bg").style.display = "none"; $("gacha").style.display = "block"; $("kUI").style.display = "flex";
+    kuniSay(`おばちゃんから、メダルを${n}枚出してもらった。`); kuniRefresh();
+  });
+};
+function kuniBegin(paid) {
+  KU.paid = paid; KU.stage = "play"; KU.pos = 0; KU.li = KU.ri = null; gachaSound("coin");
+  S.kuni.plays++; S.kuniPlays = (S.kuniPlays || 0) + 1;
+  kuniSay("ランプが「出陣」で光った。いざ、出陣！　まずは<b>まわす</b>。"); kuniRefresh();
+}
+$("kCoin10").onclick = () => { if (KU.busy || KU.stage !== "coin" || S.money < 10 || S.time >= CHIME) return; spend(10, 0); S.kuni.yen += 10; kuniBegin("yen"); };
+$("kCoin").onclick = () => { if (KU.busy || KU.stage !== "coin" || !(S.medals > 0) || S.time >= CHIME) return; S.medals--; S.kuni.medals -= 1; hud(); kuniBegin("medal"); };
+function kuniPick() {
+  let r = Math.random(), pic = "doku";
+  for (const [k, p] of Object.entries(KUNI_P)) { if (r < p) { pic = k; break; } r -= p; }
+  const ri = KUNI_PIC.map((k, i) => k === pic ? i : -1).filter(i => i >= 0);
+  return { li: Math.floor(Math.random() * 6), ri: ri[Math.floor(Math.random() * ri.length)] };
+}
+$("kSpin").onclick = () => {
+  if (KU.busy || KU.stage !== "play") return;
+  KU.busy = true; spend(0, 2); kuniSay("ジリリリ……！"); kuniRefresh();
+  const res = kuniPick();
+  const l0 = KU.li == null ? 0 : KU.li, r0 = KU.ri == null ? 3 : KU.ri;
+  const lSteps = 12 + (res.li - l0 + 6) % 6, rSteps = 18 + (res.ri - r0 + 6) % 6;   // 左が先に止まり、右があとから止まる
+  let k = 0;
+  const tick = () => {
+    k++;
+    if (k <= lSteps) KU.li = (l0 + k) % 6;
+    if (k <= rSteps) KU.ri = (r0 + k) % 6;
+    kuniDraw(); gachaSound("tick");
+    if (k === lSteps) gachaSound("stop");
+    if (k < rSteps) { const f = k / rSteps; return setTimeout(tick, 45 + Math.pow(f, 3) * 330); }
+    gachaSound("stop"); setTimeout(() => kuniMove(res), 450);
+  };
+  setTimeout(tick, 150);
+};
+function kuniMove(res) {
+  const n = KUNI_NUM[res.li], pic = KUNI_PIC[res.ri], nm = KUNI_PIC_T[pic];
+  if (pic === "doku") {
+    gachaSound("lose"); S.kuni.doku++;
+    kuniSay(`<b>${n}の、ドクロ。</b>……討ち死に。ランプがぜんぶ消えた。`);
+    return kuniEnd(0, "doku");
+  }
+  const d = pic === "hime" ? n : pic === "tono" ? n * 2 : -n;
+  if (pic === "bozu" && KU.pos === 0) {   // 出陣したばかりなら、坊主は足止めだけ
+    kuniSay(`<b>${n}の、坊主。</b>……まだ出陣したばかりなので、足止めだけですんだ。`);
+    KU.busy = false; return kuniRefresh();
+  }
+  const to = KU.pos + d;
+  if (to < 0) {
+    gachaSound("lose");
+    kuniSay(`<b>${n}の、坊主。</b>${n}つ戻されて……出陣より後ろ。国を追い出されてしまった。`);
+    return kuniEnd(0, "out");
+  }
+  kuniSay(pic === "tono" ? `<b>${n}の、殿！</b> 倍の${d}つ進む！` : pic === "hime" ? `<b>${n}の、姫。</b>${d}つ進む。` : `<b>${n}の、坊主……。</b>${n}つ戻される。`);
+  // ランプを1つずつ動かす
+  const step = d > 0 ? 1 : -1, target = Math.min(to, KUNI_GOAL);
+  const walk = () => {
+    if (KU.pos === target) return setTimeout(kuniLanded, 350);
+    KU.pos += step; kuniDraw(); gachaSound(step > 0 ? "tick" : "lose");
+    setTimeout(walk, step > 0 ? 170 : 240);
+  };
+  setTimeout(walk, 300);
+}
+function kuniLanded() {
+  S.kuni.best = Math.max(S.kuni.best, KU.pos);
+  if (KU.pos >= KUNI_GOAL) {
+    gachaSound("dispense");
+    kuniSay("<b>天下統一！！</b> お城のランプがピカピカ光って、受け皿に紙切れがぽとりと落ちた。……<b>引換券</b>だ！");
+    S.kuni.tenka++; S.kuniTenka = (S.kuniTenka || 0) + 1; S.kuniTickets = (S.kuniTickets || 0) + 1;
+    return kuniEnd(-1, "tenka");
+  }
+  KU.busy = false;
+  kuniSay(KUNI_PAY[KU.pos] ? `いま<b>${KU.pos}国目</b>。やめればメダル<b>${KUNI_PAY[KU.pos]}枚</b>。……まだ行くか？` : `いま<b>${KU.pos}国目</b>。ここでやめてもメダルは出ない。まだまだ。`);
+  kuniRefresh();
+}
+$("kQuit").onclick = () => {
+  if (KU.busy || KU.stage !== "play" || !KUNI_PAY[KU.pos]) return;
+  const n = KUNI_PAY[KU.pos]; KU.busy = true; kuniRefresh();
+  let k = 0;
+  const one = () => {
+    k++; S.medals = (S.medals || 0) + 1; S.kuni.medals++; hud(); gachaSound("dispense");
+    kuniSay(`${KU.pos}国で手をうった。ドッ、ドッ……メダルが出てくる。<b>${k}</b>枚`);
+    if (k < n) return setTimeout(one, 260);
+    setTimeout(() => { kuniSay(`${KU.pos}国で手をうった。メダルが<b>${n}枚</b>出てきた！（メダル ${S.medals}枚）`); kuniEnd(n, "quit"); }, 400);
+  };
+  one();
+};
+function kuniEnd(n, how) {
+  const L = [];
+  if (how === "tenka") {
+    L.push({ who: "おばちゃん", t: "ちょっと、いま、お城のランプ光らなかったかい？" },
+           { who: "おばちゃん", t: S.kuniTenka === 1 ? "あらまあ、天下統一だよ。うちで出たの、今年はじめてじゃないかね。その券、なくすんじゃないよ。" : "またかい。あんた、殿さまの生まれ変わりかね。" });
+  } else if (how === "doku" && S.kuni.doku === 3) {
+    L.push({ t: "今日はドクロに3回やられた。……右のルーレット、ドクロのとこだけ、ちょっと重たそうに止まる気がする。" });
+  }
+  const done = () => {
+    KU.busy = false; KU.stage = "coin"; KU.paid = null;
+    if (how !== "tenka" && how !== "quit") KU.pos = 0;
+    if (S.time >= CHIME) { $("kUI").style.display = "none"; return gachaIdle(); }
+    kuniRefresh();
+  };
+  setTimeout(() => {
+    if (!L.length) return done();
+    const face = L.some(l => l.who === "おばちゃん");
+    if (face) $("gacha").style.display = "none";
+    say(L, () => { setFace("normal"); $("gacha").style.display = "block"; done(); });
+  }, 600);
+}
+
 /* ---- おばちゃんの一言（日替わり）：季節・曜日に合うものから、その日の日付で1つ選ぶ ---- */
 const OBA_LINES = [
   ["any", "手ぇ洗ってから触りな。……洗ってないだろ、その顔は。"],
@@ -1750,7 +2037,7 @@ $("quitBtn").onclick = () => {
 };
 function goHomeEarly() {
   S.chimed = true; S.wentHome = true; saved = null;
-  ["gacha", "rUI", "battle", "sb", "hotspots", "ledger"].forEach(id => { const e = $(id); if (e) e.style.display = "none"; });
+  ["gacha", "rUI", "kUI", "battle", "sb", "hotspots", "ledger"].forEach(id => { const e = $(id); if (e) e.style.display = "none"; });
   hideShopUI(); $("bbtns").style.display = "none"; $("bg").style.display = "block"; bgm(null);
   say([{ t: "まだチャイムは鳴っていないけど、今日はもう帰ることにした。" }, { t: "ランドセルをゆすりながら、夕焼けの道を歩いて帰った。" }], showDiary);
 }
@@ -1813,6 +2100,12 @@ function showDiary() {
     if (r.stopped) L.push("当てすぎて、おばちゃんに「今日はもうおしまい」と言われた。なにか知ってると思われたらしい。");
     if (r.secretToday) L.push("ルーレットのクセが分かった。止まったランプの向かい側の数字の分だけ進んだところに、つぎは止まる。兄貴のひみつはこれだったんだ。");
     if (r.gyakuToday) L.push("でも1回、向かい側から逆向きにかぞえたところに止まった。なんでだろう。");
+  }
+  if (S.kuni.plays) {
+    const k = S.kuni;
+    L.push(`国盗り合戦を${k.plays}回やった。いちばん遠くまで行けたのは${k.best}国目。` + (k.medals > 0 ? `メダルが${k.medals}枚ふえた。` : k.medals < 0 ? `メダルが${-k.medals}枚へった。` : ""));
+    if (k.tenka) L.push("天下統一した！！ お城のランプが光って、引換券が出てきた。");
+    else if (k.doku >= 2) L.push(`ドクロに${k.doku}回も討ち死にさせられた。`);
   }
   if (S.rou.got && S.rou.got.length) L.push(`メダルを、${S.rou.got.join("と")}と取りかえてもらった。` + (S.rou.got.includes("銀玉鉄砲") ? "銀玉鉄砲！ あしたマサルに見せびらかそう。" : ""));
   { const tot = (S.medals || 0) + (S.azuke || 0);
@@ -1967,6 +2260,7 @@ function shoot(car, a, v) {
   knockSound(bachin);
 }
 function knockSound(strong) {
+  if (!BGM.on) return;
   try {
     const ac = knockSound.ac || (knockSound.ac = new (window.AudioContext || window.webkitAudioContext)());
     const len = strong ? 0.09 : 0.04, buf = ac.createBuffer(1, ac.sampleRate * len, ac.sampleRate), d = buf.getChannelData(0);
