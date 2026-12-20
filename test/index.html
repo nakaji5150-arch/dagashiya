@@ -151,6 +151,8 @@
   #ledger .lrow.me { color: #12358a; font-weight: 600; }
   #ledger s { opacity: .45; }
   /* ---- スタンプカード ---- */
+  #dText .yokoku { display: inline-block; margin-top: 1vmin; color: #b3261e; font-weight: 600; }
+  #tEvents { font-size: 2.2vmin; color: #fff4c2; margin-top: .6vmin; letter-spacing: .1vmin; }
   #ledger .stampcard { width: 50vmin; background: #fdf6e4; color: #3a2a1a; font-family: "Klee One", serif; padding: 2vmin 2.6vmin 2.4vmin; border-radius: 1vmin;
     border: .5vmin solid #d9a441; box-shadow: 0 1.5vmin 3vmin rgba(0,0,0,.55); transform: rotate(2deg); }
   #ledger .stampcard .st { font-size: 3vmin; font-weight: 700; text-align: center; color: #b3261e; letter-spacing: .3vmin; }
@@ -279,6 +281,7 @@
     <input id="nameInput" maxlength="8" placeholder="きみの名前（例：ひろし）">
     <button class="btn big" id="startBtn">放課後をはじめる</button>
     <div class="note" id="tNote">試作版：毎日ひとつ、放課後がやってくる</div>
+    <div id="tEvents"></div>
     <button class="small" id="resetBtn" style="display:none">はじめから遊ぶ</button>
     <div id="devBox"><button id="devNext">（開発用）次の日へ進む</button><button id="devToday">（開発用）日付をもとに戻す</button><button id="devReset">（開発用）セーブを消す</button></div>
     <div id="testBadge">テスト版（本番の記録とは別）</div>
@@ -555,6 +558,7 @@ const DK = FUYU && KIND !== "sun" ? "fuyu" : KIND;
 const SH_LABEL = `昭和53年 ${SH.m}月${SH.d}日（${WD[SH.w]}）`;
 function titleInit() {
   $("tDate").textContent = SH_LABEL;
+  setTimeout(() => { const ev = upcomingEvents(); $("tEvents").textContent = ev.length ? "このさきの行事：" + ev.join("　") : ""; });   // 行事の表はこのあとで定義されるので、読み込み後に
   const kindNote = { week: "学校がおわったら、駄菓子屋へ。", sat: "土曜日は半ドン。昼ごはんのあとから遊べる。", sun: "日曜日。学校はお休み。", fuyu: "冬休み。お昼ごはんのあとから、たっぷり遊べる。" }[DK] + (XMAS ? "　今日はクリスマス。" : "");
   if (SAVED) {
     $("nameInput").style.display = "none"; $("genderBox").style.display = "none"; $("resetBtn").style.display = "block";
@@ -757,7 +761,7 @@ function enterShop() {
   buildHots();
   say([
     { who: "おばちゃん", face: "normal", t: DK === "week" ? "はい、おかえり。……あら{name}、ランドセルしょったまま来たの。" : DK === "sat" ? "はい、いらっしゃい。土曜はみんな早いねえ。" : DK === "fuyu" ? "はい、いらっしゃい。冬休みかい、{name}。あんたは毎日来るんだろうねえ。" : "はい、いらっしゃい。日曜も来たのかい、{name}。" },
-    ...(S.day === 1 ? [{ t: "（光っているところを押すと、買ったり遊んだりできる。お金と時間はどんどん減っていく。）" }] : []),
+    ...(S.day === 1 ? [{ t: "（光っているところを押すと、買ったり遊んだりできる。お金と時間はどんどん減っていく。）" }] : [{ who: "おばちゃん", t: obaLine() }]),
   ], () => stampToday(shopIdle));
 }
 
@@ -1588,6 +1592,48 @@ function rouPayout(n, label, done) {
   one();
 }
 
+/* ---- おばちゃんの一言（日替わり）：季節・曜日に合うものから、その日の日付で1つ選ぶ ---- */
+const OBA_LINES = [
+  ["any", "手ぇ洗ってから触りな。……洗ってないだろ、その顔は。"],
+  ["any", "きなこ棒の当たり、きのうはけんじが3本続けて当てたよ。あの子は持ってるねえ。"],
+  ["any", "店の前に自転車倒しっぱなしにするんじゃないよ。"],
+  ["any", "10円玉、裏返してごらん。昭和何年って書いてある？……あんたより年上だね、それ。"],
+  ["any", "100円あるからって、いっぺんに使うもんじゃないよ。"],
+  ["any", "この前、知らない子が棚のガムを数えてたよ。数えたって増えやしないのにねえ。"],
+  ["any", "メンコの角、折り曲げるんじゃないよ。売りもんなんだから。"],
+  ["any", "うちの父ちゃんの子どもの頃はね、1円でアメが買えたんだってさ。"],
+  ["any", "あんた、また背が伸びたかい。上の棚に手が届いても、悪さするんじゃないよ。"],
+  ["any", "マサルくんの兄ちゃん、きょうも来てたよ。中学生になっても来るんだねえ。"],
+  ["any", "くじはね、引く前がいちばん楽しいんだよ。"],
+  ["any", "ほら、そこ。ベーゴマ落ちてるよ。だれのだい。"],
+  ["any", "消しゴムのカス、店の前に捨ててくんじゃないよ。"],
+  ["any", "計算ドリルやったのかい。……顔に書いてあるよ、やってないって。"],
+  ["any", "迷ったら、いつものにしな。いつものがいちばんうまいんだから。"],
+  ["any", "おつり、ちゃんと数えな。数えない人から損するんだよ。"],
+  ["winter", "手がかじかんで10円玉つまめないのかい。ほら、ストーブにあたっていきな。"],
+  ["winter", "ストーブの上のやかん、さわるんじゃないよ。"],
+  ["winter", "霜柱ふみながら来たのかい。そんなに楽しいかねえ。"],
+  ["winter", "鼻水。……ほら、ちり紙。"],
+  ["winter", "日が短くなったねえ。チャイムが鳴る前に、もう暗いよ。"],
+  ["winter", "手ぶくろ片っぽ、また落としてったろ。レジの横に置いてあるよ。"],
+  ["winter", "アイスの箱は冬はお休み。春まで待ちな。"],
+  ["fuyu", "冬休みかい。宿題は最後の日にまとめてやるクチだろ、あんた。"],
+  ["fuyu", "お年玉、もう皮算用してるんじゃないだろうね。"],
+  ["fuyu", "大掃除、手伝わなくていいのかい。お母さんに怒られるよ。"],
+  ["fuyu", "年越しそば、うちは天ぷらのせるんだよ。あんたんとこは？"],
+  ["fuyu", "正月に向けて凧を入れたよ。上がるかどうかは、あんたの腕しだいだね。"],
+  ["sat", "土曜は早いねえ。お昼、ちゃんと食べてきたかい。"],
+  ["sun", "日曜はお父さんたちがタバコ買いに来るんだよ。子どもはすみっこにいな。"],
+];
+function obaLine() {
+  const winter = [12, 1, 2].includes(SH.m);
+  const tags = ["any"].concat(winter ? ["winter"] : [], DK === "fuyu" ? ["fuyu"] : [], DK === "sat" ? ["sat"] : [], DK === "sun" ? ["sun"] : []);
+  const special = OBA_LINES.filter(l => l[0] !== "any" && tags.includes(l[0])), all = OBA_LINES.filter(l => tags.includes(l[0]));
+  const seed = SH.m * 37 + SH.d * 11 + (TODAY.getFullYear() % 7);
+  const pool = special.length && seed % 2 === 0 ? special : all;   // 2日に1日くらいは、季節・曜日のもの
+  return pool[seed % pool.length][1];
+}
+
 /* ---- おばちゃんのスタンプカード（1日1回、店に入るとハンコ。10個でメダル5枚。夢の中では押されない） ---- */
 const STAMP_MAX = 10, STAMP_PRIZE = 5;
 function stampToday(done) {
@@ -1704,6 +1750,30 @@ function goHomeEarly() {
   hideShopUI(); $("bbtns").style.display = "none"; $("bg").style.display = "block"; bgm(null);
   say([{ t: "まだチャイムは鳴っていないけど、今日はもう帰ることにした。" }, { t: "ランドセルをゆすりながら、夕焼けの道を歩いて帰った。" }], showDiary);
 }
+// あしたの予告（日記の最後の1行）：行事 → スタンプ → 銀玉鉄砲 → マサルの順に、あるものを1つ
+const EVENTS = [
+  { m: 12, d: 24, t: "クリスマス・イブ", ahead: "あしたはクリスマス・イブ。駄菓子屋の軒下に、お菓子のブーツが吊るされるらしい。" },
+  { m: 12, d: 25, t: "冬休みのはじまり", ahead: "あしたから冬休み！ お昼ごはんのあとから、たっぷり遊べる。" },
+  { m: 1, d: 1, t: "お正月", ahead: "あしたはお正月。お年玉、いくらもらえるかな。" },
+];
+function showaOf(d) { const x = new Date(d); return showaDay(x); }
+function tomorrowTeaser() {
+  const t = new Date(TODAY); t.setDate(t.getDate() + 1); const n = showaOf(t);
+  const ev = EVENTS.find(e => e.m === n.m && e.d === n.d);
+  if (ev) return "★ " + ev.ahead;
+  const left = STAMP_MAX - (S.stamps || 0);
+  if (S.stamps && left <= 3) return `★ スタンプカード、あと${left}個でメダル5枚。あしたも行かなきゃ。`;
+  const tot = (S.medals || 0) + (S.azuke || 0);
+  if (tot >= 10 && !(S.prizes || []).includes("gindama")) return `★ 銀玉鉄砲まで、あと${Math.max(0, 40 - tot)}枚。`;
+  const M = ["マサルが「あした、すげえウワサ持ってくからな」と言っていた。", "あしたは何が起きるかな。おばちゃん、なんて言うだろう。", "マサルが「あしたも勝負な！」と手をふっていた。"];
+  return "★ " + M[(n.m * 31 + n.d) % M.length];
+}
+// タイトル：このさきの行事（2週間以内）
+function upcomingEvents() {
+  const out = [];
+  for (let k = 1; k <= 14; k++) { const t = new Date(TODAY); t.setDate(t.getDate() + k); const n = showaOf(t); const ev = EVENTS.find(e => e.m === n.m && e.d === n.d); if (ev) out.push(`${n.m}/${n.d} ${ev.t}`); }
+  return out;
+}
 function showDiary() {
   ["bg", "battle", "hud", "msg", "panel"].forEach(id => $(id).style.display = "none");
   $("dDate").textContent = SH_LABEL;
@@ -1769,6 +1839,8 @@ function showDiary() {
   S.bank = (S.bank || 0) + S.money;
   if (S.medals) { const m = S.medals; azukeSet((S.azuke || 0) + m); S.medals = 0; L.push(`手もとのメダル${m}枚は、おばちゃんの預かり帳へ。「${S.name}　${S.azuke}まい」と書いてもらった。`); }
   if (S.money) L.push(`のこったお金は、ブタの貯金箱へ。チャリン。（貯金箱はぜんぶで${S.bank}円）`);
+  if (S.day === 1) L.push("帰りぎわ、おばちゃんが「また明日おいで。毎日ちがうことがあるんだから」と言った。");
+  L.push(`<span class="yokoku">${tomorrowTeaser()}</span>`);
   // セーブ：この日はおしまい
   S.lastDate = ymd(TODAY); S.lastBattle = S.battle;
   S.history.push({ date: ymd(TODAY), label: SH_LABEL, day: S.day, text: L.slice() });
